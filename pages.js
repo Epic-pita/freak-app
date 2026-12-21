@@ -15,7 +15,7 @@
   'use strict';
 
   var CATALOG = {
-    version: 'b1.9',
+    version: 'b1.10',
     origin: 'https://epic-pita.github.io',
     groups: [
       { id: 'all', he: 'לכל הצוות', fixed: true, buttons: [
@@ -28,6 +28,7 @@
         { id: 'dnd_dm', he: 'אפליקציית המנחים', sub: 'נוכחות, שעות והופעות', slot: 'gas' }
       ] },
       { id: 'mgr', he: 'מנהלים', buttons: [
+        { id: 'manage', he: 'ניהול', sub: 'החודש, מה מתקרב, משימות והצוות של היום', path: '/freak-pos/manage.html' },
         { id: 'count_report', he: 'דוח הספירה', sub: 'התקדמות ופערים', path: '/freak-pos/count-report.html' },
         { id: 'count_print', he: 'משימות מלאי להדפסה', sub: 'דף להדפסה', path: '/freak-pos/count-tasks-print.html' },
         { id: 'event_report', he: 'סיכום האירוע', sub: 'סיכום, החזרות וביטולים', path: '/freak-pos/report.html' }
