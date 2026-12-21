@@ -1,0 +1,967 @@
+/**
+ * FREAK TLV — the schedule app · the "📋 משימות" tab (S-TSK v1, 20/10/2026)
+ *
+ * Chris, 19/10 ("תבנה (מומלץ)"): whoever opens and whoever closes ticks on the phone what was done; the shift summary is written here
+ * instead of the form; every task gets a person and a time; managers see on one screen what opened, what closed and what is still
+ * open. The server is 29_Tasks.gs (GET tasksMe / mgrTasks, POST taskTick / taskSummary / taskAdd / taskSet — 18_StaffApi.gs).
+ *
+ * Loaded after app.js (index.html), and uses its api(), esc(), openAppModal(), showToast(), clockTapId(), clockOwner(), clockNowText(),
+ * AppState and loginGen. app.js calls tasksOpen() when the tab opens, tasksReset() + tskQLoad() + tasksPrefetch() at a login, and
+ * tskQWaitingCount() before a logout — each behind a typeof check, so the app works without this file.
+ *
+ * Rules kept here:
+ * - A press is written to the phone's storage BEFORE it is sent (freak_tasks_queue, per person — an identity hash, never the key), and
+ *   leaves the phone only when the server recorded it (or says it already did: the same tap id is answered once), or when the server
+ *   refused it for good — then it is said on the tab with the server's words until "✕ הבנתי". Nothing is deleted at logout.
+ * - "Try again" and "no answer" keep the press: it goes again by itself (every minute while the app is open, and when the network comes
+ *   back), with the same tap id. One press at a time, in the order pressed.
+ * - A task marked done waits 5 seconds on the phone ("ביטול" sends nothing — as in the count app).
+ * - What reaches the screen goes through esc(); nothing typed is ever put inside an onclick (only ids the server's own patterns allow).
+ * - Every localStorage access is inside try/catch (iron rule 5); no alert / confirm / prompt (iron rule 4).
+ * - The system sends nothing to WhatsApp: "📤 לשלוח לקבוצה" opens the phone's share sheet with the text; the person sends it.
+ */
+
+var TSK_Q_KEY = 'freak_tasks_queue';
+var TSK_RESEND_MS = 60000;    // a press that waits is sent again this often while the app is open
+var TSK_HOLD_MS = 5000;       // a task marked done waits this long: "ביטול" within it sends nothing
+var TSK_ANSWERED = 100;       // the tap ids answered lately, kept in the store (another window's copy never comes back)
+var TSK_STALE_MS = 60000;     // opening the tab reads again when the last answer is older than this
+var TSK_LIST = { OPEN: 'פתיחה', CLOSE: 'סגירה' };
+var TSK_ST = { DONE: 'בוצע', NOT_DONE: 'לא בוצע', NOT_NEEDED: 'לא צריך', CANCELLED: 'בוטל', OPEN: 'פתוחה', NOT_FOUND: 'לא נמצא' };
+var TSK_POLL_MS = 60000;      // an open tasks tab reads again this often (a new order task must show without a tap)
+var TSK_SOUND_KEY = 'freak_tasks_sound';   // '1' = a sound when a new order task appears on an open screen
+var TSK_CARD_RE = /^[A-Z]{2,4}-\d{2,3}$/;
+var TSK_TASK_RE = /^TSK-\d{14}-[0-9a-f]{4}$/;
+var TSK_KEY_RE = /^[a-z]{1,12}$/;
+var TSK_EMP_RE = /^EMP-\d{3}$/;
+var TSK_USE_RE = /^USE-\d{2,3}$/;   // B-TSK-1: a use-the-system card
+var TSK_USE_ST = { DONE: 'בוצע', FAILED: 'לא הצלחתי', NOT_MINE: 'לא שלי' };
+var TSK_URL_RE = /^https:\/\/[^\s"'<>\\]{4,290}$/;
+
+var tskData = null;       // the last tasksMe answer (memory only)
+var tskAt = 0;            // when it came (Date.now())
+var tskState = '';        // '' | 'loading' | 'error'
+var tskErr = '';
+var tskSeq = 0;           // only the latest read is drawn
+var tskQ = [];            // this person's presses the server has not answered, in order: {tapId, action, params, label, deviceAt, holdUntil, wait, tries, why}
+var tskRefused = [];      // presses refused for good: {tapId, label, error}
+var tskSending = '';      // the tap id on its way ('' = none)
+var tskMsg = null;        // {ok, text} — the last answer's words
+var tskFold = {};         // which folds are open: opening, closing, add, team, mgr
+var tskPick = '';         // the card whose "not done" reasons are open: "<list>|<id>"
+var tskNf = '';           // the order task whose "לא מצאתי" reasons are open (a task id)
+var tskPollT = 0;         // the timer of the silent re-read while the tab is open (0 = off)
+var tskSeenOrders = null; // the ids of the order tasks the last answer held ({id: true}); null = no answer yet (the first read never beeps)
+var tskAudio = null;      // the Web Audio context, made on the tap that switches the sound on
+var tskDraft = tskDraftNew();
+var tskMgrData = null, tskMgrState = '', tskMgrErr = '', tskMgrSeq = 0;
+var tskResendT = 0;       // the resend timer (0 = off)
+var tskHoldT = 0;         // the timer of a held press
+
+function tskDraftNew() {
+  return { notes: {}, add: { text: '', to: 'next', due: 'none', time: '' }, report: { system: '', text: '' },
+           sum: { calls: '', inc: [], note: '', open: [{ text: '', to: 'next' }] } };
+}
+function tskEl(id) { return document.getElementById(id); }
+function tskList(a) { return Array.isArray(a) ? a.filter(function (x) { return x && typeof x === 'object'; }) : []; }
+function tskStr(v) { return String(v == null ? '' : v); }
+function tskN(v) { return Number(v) || 0; }
+function tskCut(s, n) { s = tskStr(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+
+/* ---- the queue on the phone ---- */
+function tskStoreRead() {
+  var o = null;
+  try { var raw = window.localStorage.getItem(TSK_Q_KEY); o = raw ? JSON.parse(raw) : null; } catch (e) { o = null; }
+  if (!o || typeof o !== 'object' || o.v !== 1) o = { v: 1, byOwner: {}, refused: {}, answered: [] };
+  if (!o.byOwner || typeof o.byOwner !== 'object') o.byOwner = {};
+  if (!o.refused || typeof o.refused !== 'object') o.refused = {};
+  if (!Array.isArray(o.answered)) o.answered = [];
+  if (!Array.isArray(o.dismissed)) o.dismissed = [];
+  return o;
+}
+function tskStoreWrite(o) {
+  try {
+    var raw = JSON.stringify(o);
+    window.localStorage.setItem(TSK_Q_KEY, raw);
+    return window.localStorage.getItem(TSK_Q_KEY) === raw;
+  } catch (e) { return false; }
+}
+/** A stored press as the queue keeps it, or null. */
+function tskQItem(it) {
+  if (!it || typeof it !== 'object' || !/^[A-Za-z0-9-]{8,40}$/.test(tskStr(it.tapId))) return null;
+  if (['taskTick', 'taskSummary', 'taskAdd', 'taskSet', 'taskUse', 'taskReport'].indexOf(it.action) === -1 || !it.params || typeof it.params !== 'object') return null;
+  return { tapId: it.tapId, action: it.action, params: it.params, label: tskStr(it.label).slice(0, 140), deviceAt: tskStr(it.deviceAt),
+           holdUntil: Number(it.holdUntil) || 0, wait: !!it.wait, tries: Number(it.tries) || 0, why: tskStr(it.why) };
+}
+/**
+ * Write this person's queue: the store is read again and merged by tap id (memory ∪ stored, minus what was answered), so two windows
+ * of the app never erase each other's presses. Returns false when the phone's storage did not keep it (said on the tab).
+ */
+var tskNoStore = false;
+function tskQSave(answeredId, refusedItem, dropId) {
+  var owner = typeof clockOwner === 'function' ? clockOwner() : '';
+  if (!owner) return false;
+  var o = tskStoreRead();
+  if (answeredId) { o.answered.push(answeredId); o.answered = o.answered.slice(-TSK_ANSWERED); }
+  var gone = {};
+  o.answered.forEach(function (id) { gone[id] = true; });
+  if (dropId) gone[dropId] = true;
+  var merged = [], seen = {};
+  tskQ.concat(tskList(o.byOwner[owner]).map(tskQItem).filter(Boolean)).forEach(function (it) {
+    if (gone[it.tapId] || seen[it.tapId]) return;
+    seen[it.tapId] = true;
+    merged.push(it);
+  });
+  // the order pressed: memory first (this window's order), then what only the store had
+  tskQ = merged;
+  if (merged.length) o.byOwner[owner] = merged; else delete o.byOwner[owner];
+  Object.keys(tskGone).forEach(function (id) { if (o.dismissed.indexOf(id) === -1) o.dismissed.push(id); });
+  o.dismissed = o.dismissed.slice(-TSK_ANSWERED);
+  o.dismissed.forEach(function (id) { tskGone[id] = true; });
+  var ref = tskRefused.concat(tskList(o.refused[owner]));
+  if (refusedItem) ref.push(refusedItem);
+  var refSeen = {};
+  // review SF5 / N3: the lines of this window and of the store, merged by tap id (a storage that refuses writes never makes one vanish);
+  // a tap id that is not of our own pattern is dropped (it would reach an onclick)
+  tskRefused = ref.filter(function (r) {
+    if (!r || !/^[A-Za-z0-9-]{8,40}$/.test(tskStr(r.tapId)) || refSeen[r.tapId] || tskGone[r.tapId]) return false;
+    refSeen[r.tapId] = true; return true;
+  }).slice(-20);
+  if (tskRefused.length) o.refused[owner] = tskRefused; else delete o.refused[owner];
+  tskNoStore = !tskStoreWrite(o);
+  return !tskNoStore;
+}
+/** At a login: this person's stored presses and refusals come back; they are sent at once. */
+function tskQLoad() {
+  var owner = typeof clockOwner === 'function' ? clockOwner() : '';
+  var o = tskStoreRead();
+  tskQ = owner ? tskList(o.byOwner[owner]).map(tskQItem).filter(Boolean) : [];
+  tskRefused = owner ? tskList(o.refused[owner]).filter(function (r) { return /^[A-Za-z0-9-]{8,40}$/.test(tskStr(r.tapId)); }) : [];
+  if (tskQ.length) { tskQ.forEach(function (it) { it.why = 'net'; }); tskSendNext(); }
+}
+/** The presses of this person still on the phone (for the logout warning). */
+function tskQWaitingCount() { return tskQ.length; }
+/** Review SF5: did the phone's storage refuse the last write? Then the presses are NOT kept after a logout (the warning says so). */
+function tskQLost() { return tskNoStore; }
+
+/** A press: kept on the phone first, drawn at once, then sent. hold: wait TSK_HOLD_MS before sending (the task's undo). */
+function tskPress(action, params, label, hold) {
+  var it = { tapId: typeof clockTapId === 'function' ? clockTapId() : String(Date.now()) + 'tsk0000', action: action, params: params,
+             label: tskStr(label).slice(0, 140), deviceAt: typeof clockNowText === 'function' ? clockNowText() : '',
+             holdUntil: hold ? Date.now() + TSK_HOLD_MS : 0, wait: false, tries: 0, why: '' };
+  tskQ.push(it);
+  tskQSave();
+  tskMsg = null;
+  tasksRender();
+  tskSendNext();
+  return it.tapId;
+}
+/** "ביטול" of a held press: it never left the phone, so it is simply removed. */
+function tskUndo(tapId) {
+  var it = tskQ.filter(function (x) { return x.tapId === tapId; })[0];
+  if (!it || tskSending === tapId || !(it.holdUntil > Date.now())) return false;
+  tskQ = tskQ.filter(function (x) { return x.tapId !== tapId; });
+  tskQSave(tapId);   // review N2: kept among the answered ids — another window of the phone drops its copy too
+  tskMsg = { ok: true, text: 'בוטל — לא נשלח כלום' };
+  tasksRender();
+  return true;
+}
+/** "✕ הבנתי" on a refused press. */
+var tskGone = {};   // the refusal lines dismissed in this window (merged copies never bring them back)
+function tskDismiss(tapId) {
+  tskGone[tapId] = true;   // R2-N1: through the merge, so another window's line is never erased and this one never comes back
+  tskRefused = tskRefused.filter(function (r) { return r.tapId !== tapId; });
+  tskQSave();
+  tasksRender();
+}
+
+/** Send the first press that may go now — one at a time, in order. */
+function tskSendNext() {
+  if (tskSending) return;
+  var now = Date.now(), it = tskQ[0];
+  if (it && tskStoreRead().answered.indexOf(it.tapId) !== -1) {   // R2-N2: answered or undone in another window of the phone
+    tskQ.shift();
+    tskSendNext();
+    return;
+  }
+  if (!it) { tskTimers(); return; }
+  if (it.holdUntil > now) {
+    if (!tskHoldT) tskHoldT = setTimeout(function () { tskHoldT = 0; tskSendNext(); }, it.holdUntil - now + 20);
+    return;
+  }
+  if (it.wait && it.nextAt && it.nextAt > now) { tskTimers(); return; }
+  var gen = loginGen;
+  tskSending = it.tapId;
+  var body = {};
+  Object.keys(it.params).forEach(function (k) { body[k] = it.params[k]; });
+  body.tapId = it.tapId;
+  body.deviceAt = it.deviceAt;
+  api(it.action, body, { post: true }).then(function (res) {
+    if (gen !== loginGen) return;   // a logout in the meantime: the press stays stored, under its person
+    tskSending = '';
+    tskAnswer(it, res || {});
+  });
+}
+function tskAnswer(it, res) {
+  if (res.success) {
+    tskQ = tskQ.filter(function (x) { return x.tapId !== it.tapId; });
+    tskQSave(it.tapId);
+    if (res.lists) { tskData = res; tskAt = Date.now(); tskSeq++; tskSeenOrders = tskOrderIds(res); }   // a poll already on its way is now older than this answer: dropped
+    tskMsg = { ok: true, text: tskStr(res.message) || '✓ נשמר' };
+    tasksRender();
+    tskSendNext();
+    return;
+  }
+  // review SF6: an action this server does not know is not a refusal of the press — the server is older than this phone (an undo of a
+  // release): the press waits on the phone until the server that knows it is back
+  var unknown = /^פעולה לא מוכרת/.test(tskStr(res.error));
+  if (res.transport || res.retry || unknown) {
+    it.wait = true;
+    it.tries++;
+    it.why = res.transport ? 'net' : 'retry';
+    it.nextAt = Date.now() + TSK_RESEND_MS;
+    tskQSave();
+    tskMsg = { ok: false, text: res.transport ? '⏳ אין קליטה — הסימון שמור בטלפון ויישלח לבד'
+                               : unknown ? '⏳ השרת עוד לא מכיר את המשימות — הסימון שמור בטלפון ויישלח כשיחזור'
+                               : '⏳ ' + tskStr(res.error) + ' — יישלח שוב בעוד דקה' };
+    tasksRender();
+    tskTimers();
+    return;
+  }
+  // refused for good: off the queue, said with the server's words until "✕ הבנתי"
+  tskQ = tskQ.filter(function (x) { return x.tapId !== it.tapId; });
+  if (it.action === 'taskReport' && /כבר שלחת \d+ דיווחים/.test(tskStr(res.error)) && tskData && tskData.report) tskData.report.left = 0;   // the limit is spent: the form says so now
+  var back = tskDraftBack(it);   // review SF7 / R2-SF2: what was typed in a refused summary / task goes back into its form, or onto this line
+  tskQSave(it.tapId, { tapId: it.tapId, label: tskCut(it.label + (back ? ' · ' + back : ''), 600), error: tskStr(res.error).slice(0, 200) });
+  tskMsg = null;
+  tasksRender();
+  tskSendNext();
+}
+/**
+ * Review SF7: a summary or a new task the server refused for good is typed text that was never recorded — it goes back into its form
+ * (only when that form is empty: nothing typed since is written over), so it can be fixed and sent again. Returns true when it did.
+ */
+function tskDraftBack(it) {
+  var p = it.params || {}, gone = [];
+  // a "to" the form can show: next, opener, or a person still on the list; else "next", and who it was is said (R2-SF2 b)
+  var toOf = function (to) {
+    to = tskStr(to);
+    if (!to || to === 'next' || to === 'opener') return to || 'next';
+    if (!tskData || !Array.isArray(tskData.people)) return to;   // R3-SF1: the list is not loaded yet — never "gone" by a guess
+    if (tskList(tskData.people).some(function (x) { return x.id === to; })) return to;
+    gone.push(to);
+    return 'next';
+  };
+  var said = function (open, note) {   // the texts themselves, when they cannot go back into the form (R2-SF2 a, c)
+    var t = [];
+    if (note) t.push('הערה: ' + note);
+    tskList(open).forEach(function (x) { if (tskStr(x.text).trim()) t.push('נשאר פתוח: ' + tskStr(x.text)); });
+    return t.length ? 'מה שהוקלד: ' + t.join(' · ') : '';
+  };
+  var blur = function () { try { var a = document.activeElement; if (a && a !== document.body && a.blur) a.blur(); } catch (e) {} };   // R2-N8
+  if (it.action === 'taskSummary') {
+    var s = tskDraft.sum;
+    var busy = s.calls || s.note || s.inc.length || s.open.some(function (x) { return tskStr(x.text).trim(); });
+    var later = tskQ.some(function (x) { return x.action === 'taskSummary' && x.tapId !== it.tapId && tskStr(x.params.day) === tskStr(p.day); });
+    // another day's summary never comes back re-dated (a); nor over a later save of the same day still on its way (R3 nit)
+    if (busy || later || tskStr(p.day) !== tskDay()) return said(p.open, p.note);
+    var open = tskList(p.open).map(function (x) { return { text: tskStr(x.text), to: toOf(x.to) }; });
+    tskDraft.sum = { calls: tskStr(p.calls), inc: Array.isArray(p.incidents) ? p.incidents.slice() : [], note: tskStr(p.note),
+                     open: open.length ? open : [{ text: '', to: 'next' }] };
+    tskFold.closing = true;
+    blur();
+    return 'מה שהוקלד חזר לטופס' + (gone.length ? ' (מי שנבחר כבר לא ברשימה — חזר כ"המשמרת הבאה")' : '');
+  }
+  if (it.action === 'taskReport') {
+    if (tskStr(tskDraft.report.text).trim()) return 'הדיווח שלא נרשם: ' + tskCut(tskStr(p.text), 300);   // the form already holds something newer: the refused text stays on this line
+    tskDraft.report = { system: tskStr(p.system).slice(0, 12), text: tskStr(p.text).slice(0, 300) };
+    tskFold.report = true;
+    blur();
+    return 'הטקסט חזר לטופס הדיווח';
+  }
+  if (it.action === 'taskAdd') {
+    if (tskStr(tskDraft.add.text).trim()) return said([{ text: p.text }], '');
+    tskDraft.add = { text: tskStr(p.text), to: toOf(p.to), due: 'none', time: '' };
+    tskFold.add = true;
+    blur();
+    return 'מה שהוקלד חזר לטופס' + (gone.length ? ' (מי שנבחר כבר לא ברשימה — חזר כ"המשמרת הבאה")' : '');
+  }
+  return '';
+}
+/** The resend timer runs only while something waits. */
+function tskTimers() {
+  var waiting = tskQ.some(function (x) { return x.wait; });
+  if (waiting && !tskResendT) tskResendT = setInterval(function () { tskQ.forEach(function (x) { x.nextAt = 0; }); tskSendNext(); }, TSK_RESEND_MS);
+  if (!waiting && tskResendT) { clearInterval(tskResendT); tskResendT = 0; }
+}
+try { window.addEventListener('online', function () { tskQ.forEach(function (x) { x.nextAt = 0; }); tskSendNext(); }); } catch (e) {}
+
+/* ---- reading ---- */
+function tasksReset() {
+  tskData = null; tskAt = 0; tskState = ''; tskErr = ''; tskSeq++; tskQ = []; tskRefused = []; tskSending = ''; tskMsg = null;
+  tskFold = {}; tskPick = ''; tskNf = ''; tskSeenOrders = null; tskDraft = tskDraftNew(); tskMgrData = null; tskMgrState = ''; tskMgrErr = ''; tskMgrSeq++;
+  if (tskPollT) { clearInterval(tskPollT); tskPollT = 0; }
+  if (tskResendT) { clearInterval(tskResendT); tskResendT = 0; }
+  if (tskHoldT) { clearTimeout(tskHoldT); tskHoldT = 0; }
+  ['tskHead', 'tskQueue', 'tskUse', 'tskMine', 'tskOpening', 'tskClosing', 'tskAdd', 'tskReport', 'tskTeam', 'tskMgr'].forEach(function (id) { var el = tskEl(id); if (el) el.innerHTML = ''; });
+  tskBadge();
+}
+/** The tab opened: draw what is known at once, read again when it is older than a minute. */
+function tasksOpen() {
+  tasksRender();
+  if (!tskData || Date.now() - tskAt > TSK_STALE_MS) tasksLoad();
+  tskSendNext();
+  if (!tskPollT) tskPollT = setInterval(tasksPoll, TSK_POLL_MS);   // runs until the logout (tasksReset); a hidden page does not read
+}
+/** The open orders in an answer: {task id: true} for the open tasks of a source (the order tasks), mine or the team's. */
+function tskOrderIds(d) {
+  var out = {};
+  if (!d || !d.tasks) return out;
+  tskList(d.tasks.mine).concat(tskList(d.tasks.team)).forEach(function (t) { if (t.state === TSK_ST.OPEN && tskStr(t.src) === 'ORD') out[t.id] = true; });
+  return out;
+}
+/** A silent re-read (no "loading" flash): the screen is redrawn, and a NEW order task makes the sound when the person switched it on. */
+function tasksPoll() {
+  try { if (document.visibilityState === 'hidden') return; } catch (e) {}
+  var tabEl = tskEl('tabTasks');
+  if (!tabEl || tabEl.style.display === 'none') return;   // only while the tasks tab is the one in view
+  if (tskState === 'loading' || tskSending) return;
+  var seq = ++tskSeq, gen = loginGen;
+  api('tasksMe').then(function (res) {
+    if (seq !== tskSeq || gen !== loginGen) return;
+    if (!res || !res.success) return;   // a failed poll is not an error on the screen: the next one tries again
+    var before = tskSeenOrders, now = tskOrderIds(res), fresh = false;
+    Object.keys(now).forEach(function (id) { if (before && !before[id]) fresh = true; });
+    tskSeenOrders = now;
+    tskData = res; tskAt = Date.now(); tskState = ''; tskErr = '';
+    tasksRender();
+    if (fresh && tskSoundOn()) tskBeep();
+  });
+}
+function tskSoundOn() { try { return window.localStorage.getItem(TSK_SOUND_KEY) === '1'; } catch (e) { return false; } }
+/** Two short beeps. Never throws: a browser that refuses audio just stays silent. */
+function tskBeep() {
+  try {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!tskAudio) tskAudio = new AC();
+    if (tskAudio.state === 'suspended' && tskAudio.resume) tskAudio.resume();
+    [0, 0.3].forEach(function (at) {
+      var o = tskAudio.createOscillator(), g = tskAudio.createGain();
+      o.type = 'sine'; o.frequency.value = 880;
+      g.gain.setValueAtTime(0.0001, tskAudio.currentTime + at);
+      g.gain.exponentialRampToValueAtTime(0.4, tskAudio.currentTime + at + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, tskAudio.currentTime + at + 0.22);
+      o.connect(g); g.connect(tskAudio.destination);
+      o.start(tskAudio.currentTime + at); o.stop(tskAudio.currentTime + at + 0.25);
+    });
+  } catch (e) {}
+}
+/** The button in the head: the tap itself lets the browser play sound later; it beeps once so the person hears what it will be. */
+function tskSoundToggle() {
+  var on = !tskSoundOn();
+  try { window.localStorage.setItem(TSK_SOUND_KEY, on ? '1' : '0'); } catch (e) {}
+  if (on) tskBeep();
+  tasksRender();
+}
+/** Right after a login: the screen is read in the background (the badge on the tab). */
+function tasksPrefetch() { tasksLoad(); }
+function tasksLoad() {
+  var seq = ++tskSeq, gen = loginGen;
+  tskState = 'loading';
+  tasksRender();
+  api('tasksMe').then(function (res) {
+    if (seq !== tskSeq || gen !== loginGen) return;
+    if (res && res.success) { tskData = res; tskAt = Date.now(); tskState = ''; tskErr = ''; tskSeenOrders = tskOrderIds(res); }
+    else { tskState = 'error'; tskErr = res && res.transport ? 'אין חיבור לשרת — מה שמסומן נשמר בטלפון' : tskStr(res && res.error) || 'שגיאה בטעינה'; }
+    tasksRender();
+  });
+}
+
+/* ---- presses ---- */
+function tskDay() { return tskData ? tskStr(tskData.today) : ''; }
+function tskCardOf(list, id) {
+  var l = tskData && tskData.lists ? (list === TSK_LIST.OPEN ? tskData.lists.opening : tskData.lists.closing) : null;
+  return l ? tskList(l.cards).filter(function (c) { return c.id === id; })[0] || null : null;
+}
+/** ✓ on a card (found: what the walk-round found, among the card's choices). */
+function tskTick(list, id, state, reason, found) {
+  if (!tskData || !TSK_CARD_RE.test(tskStr(id)) || (list !== TSK_LIST.OPEN && list !== TSK_LIST.CLOSE)) return;
+  var card = tskCardOf(list, id);
+  var p = { day: tskDay(), list: list, cardId: id, state: state };
+  var note = tskStr(tskDraft.notes[list + '|' + id]).trim();
+  if (state === TSK_ST.NOT_DONE) { p.reason = reason; if (note) p.note = note; }
+  if (found) p.found = found;
+  tskPick = '';
+  tskPress('taskTick', p, (state === TSK_ST.DONE ? '✓ ' : '✗ ') + (card ? card.text : id) + (found ? ' · נמצא: ' + found : ''));
+}
+/** ✗ on a card: the reasons open under it (one more tap sends). */
+function tskNotDone(list, id) {
+  tskPick = tskPick === list + '|' + id ? '' : list + '|' + id;
+  tasksRender();
+}
+function tskNote(list, id, v) { tskDraft.notes[list + '|' + id] = tskStr(v).slice(0, 80); }
+/** A reason chip: "other" needs a few words first (the server checks too). */
+function tskReason(list, id, key) {
+  var chip = tskList(tskData && tskData.reasons).filter(function (c) { return c.key === key; })[0];
+  if (!chip) return;
+  if (chip.note && tskStr(tskDraft.notes[list + '|' + id]).trim().length < 2) {
+    tskMsg = { ok: false, text: 'ב"אחר" צריך לכתוב במילה או שתיים למה' };
+    tasksRender();
+    return;
+  }
+  tskTick(list, id, TSK_ST.NOT_DONE, key);
+}
+/** A task: done (held 5 s — "ביטול"), not needed, cancelled (a confirm first). */
+function tskTaskSet(id, state) {
+  if (!TSK_TASK_RE.test(tskStr(id))) return;
+  var t = tskTaskOf(id);
+  var label = (state === TSK_ST.DONE ? '✓ ' : '· ') + state + ': ' + (t ? t.text : '');
+  if (state === TSK_ST.CANCELLED) {
+    openAppModal('לבטל את המשימה?', (t ? t.text + '\n' : '') + 'המשימה תיסגר לכולם, ויירשם שביטלת אותה.', false, 'לבטל', function () {
+      tskPress('taskSet', { taskId: id, state: state }, label);
+    });
+    return;
+  }
+  tskPress('taskSet', { taskId: id, state: state }, label, state === TSK_ST.DONE);
+}
+/** "לא מצאתי" on an order task: the reasons open under it (one more tap sends). */
+function tskNfOpen(id) {
+  if (!TSK_TASK_RE.test(tskStr(id))) return;
+  tskNf = tskNf === id ? '' : id;
+  tasksRender();
+}
+/** A reason of "לא מצאתי": kept on the phone first like every press; "אחר" needs a few words (the server checks too). */
+function tskNfPress(id, key) {
+  if (!TSK_TASK_RE.test(tskStr(id)) || !TSK_KEY_RE.test(tskStr(key))) return;
+  var chip = tskList(tskData && tskData.notFoundReasons).filter(function (c) { return c.key === key; })[0], t = tskTaskOf(id);
+  if (!chip || !t) return;
+  var note = tskStr(tskDraft.notes['nf|' + id]).trim();
+  if (chip.note && note.length < 2) { tskMsg = { ok: false, text: 'ב"אחר" צריך לכתוב במילה או שתיים למה' }; tasksRender(); return; }
+  var p = { taskId: id, state: TSK_ST.NOT_FOUND, reason: key };
+  if (note) p.note = note;
+  tskNf = '';
+  tskPress('taskSet', p, '🔍 לא נמצא · ' + chip.label + ': ' + t.text);
+}
+function tskTaskOf(id) {
+  if (!tskData || !tskData.tasks) return null;
+  var all = tskList(tskData.tasks.mine).concat(tskList(tskData.tasks.team), tskList(tskData.tasks.opening), tskList(tskData.tasks.closing));
+  return all.filter(function (t) { return t.id === id; })[0] || null;
+}
+/** The drafts: what is typed survives every redraw. */
+function tskDraftSet(path, v) {
+  var p = tskStr(path).split('.');
+  if (p[0] === 'add' && ['text', 'to', 'due', 'time'].indexOf(p[1]) !== -1) tskDraft.add[p[1]] = tskStr(v).slice(0, 120);
+  else if (p[0] === 'sum' && (p[1] === 'calls' || p[1] === 'note')) tskDraft.sum[p[1]] = tskStr(v).slice(0, p[1] === 'note' ? 80 : 3);
+  else if (p[0] === 'report' && (p[1] === 'system' || p[1] === 'text')) tskDraft.report[p[1]] = tskStr(v).slice(0, p[1] === 'text' ? 300 : 12);
+  else if (p[0] === 'open' && /^\d$/.test(p[1]) && tskDraft.sum.open[+p[1]] && (p[2] === 'text' || p[2] === 'to')) tskDraft.sum.open[+p[1]][p[2]] = tskStr(v).slice(0, 120);
+}
+function tskCalls(d) {
+  var n = parseInt(tskDraft.sum.calls, 10);
+  n = (isNaN(n) ? 0 : n) + d;
+  tskDraft.sum.calls = String(Math.max(0, Math.min(999, n)));
+  tasksRender();
+}
+function tskInc(key) {
+  if (!TSK_KEY_RE.test(tskStr(key))) return;
+  var inc = tskDraft.sum.inc;
+  if (key === 'none') tskDraft.sum.inc = inc.indexOf('none') !== -1 ? [] : ['none'];
+  else {
+    inc = inc.filter(function (k) { return k !== 'none'; });
+    tskDraft.sum.inc = inc.indexOf(key) !== -1 ? inc.filter(function (k) { return k !== key; }) : inc.concat([key]);
+  }
+  tasksRender();
+}
+function tskOpenLine() {
+  if (tskDraft.sum.open.length < 8) tskDraft.sum.open.push({ text: '', to: 'next' });
+  tasksRender();
+}
+/** 💾 the summary: checked on the phone first (the server checks again), then one press. */
+function tskSaveSummary() {
+  var s = tskDraft.sum, err = '';
+  if (!/^\d{1,3}$/.test(tskStr(s.calls).trim())) err = 'כמה שיחות גבייה — מספר (0 אם לא היו)';
+  else if (!s.inc.length) err = 'לסמן אם היה אירוע חריג (או "לא היה")';
+  if (err) { tskMsg = { ok: false, text: err }; tasksRender(); return; }
+  var open = s.open.filter(function (x) { return tskStr(x.text).trim().length >= 2; })
+    .map(function (x) { return { text: tskStr(x.text).trim(), to: x.to === 'opener' || TSK_EMP_RE.test(tskStr(x.to)) ? x.to : 'next' }; });
+  var p = { day: tskDay(), calls: tskStr(s.calls).trim(), incidents: s.inc.slice(), note: tskStr(s.note).trim(), open: open };
+  tskDraft.sum = { calls: '', inc: [], note: '', open: [{ text: '', to: 'next' }] };
+  tskPress('taskSummary', p, '📝 סיכום משמרת' + (open.length ? ' + ' + open.length + ' משימות' : ''));
+}
+/** ＋ a new task. */
+function tskAddTask() {
+  var a = tskDraft.add, text = tskStr(a.text).trim();
+  if (text.length < 2) { tskMsg = { ok: false, text: 'לכתוב מה המשימה' }; tasksRender(); return; }
+  var to = a.to === 'opener' || a.to === 'next' || TSK_EMP_RE.test(tskStr(a.to)) ? a.to : 'next';
+  var due = '';
+  if (a.due === 'today' || a.due === 'tomorrow') {
+    due = a.due === 'today' ? tskDay() : tskNextDay(tskDay());
+    if (/^([01]\d|2[0-3]):[0-5]\d$/.test(tskStr(a.time))) due += ' ' + a.time;
+  }
+  tskDraft.add = { text: '', to: a.to, due: a.due, time: '' };
+  tskPress('taskAdd', { text: text, to: to, due: due }, '＋ ' + text);
+}
+function tskNextDay(iso) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(tskStr(iso));
+  if (!m) return '';
+  var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + 1));
+  return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2);
+}
+function tskFoldSet(name, open) { tskFold[name] = !!open; if (name === 'mgr' && open && !tskMgrData && tskMgrState !== 'loading') tskMgrLoad(); }
+
+/* ---- the share text (the person sends it; the system sends nothing) ---- */
+function tskShareText() {
+  if (!tskData) return '';
+  var d = tskData, s = d.summary, out = ['סיכום משמרת · ' + tskStr(d.todayLabel) + (s && s.by ? ' · ' + s.by : '')];
+  if (s) {
+    out.push('שיחות גבייה: ' + tskStr(s.calls));
+    out.push('אירוע חריג: ' + (Array.isArray(s.incidents) ? s.incidents.join(', ') : ''));
+    if (s.note) out.push('הערה: ' + s.note);
+  }
+  var cl = d.lists && d.lists.closing ? d.lists.closing : { cards: [], done: 0, total: 0 };
+  out.push('רשימת סגירה: ' + tskN(cl.done) + ' מתוך ' + tskN(cl.total));
+  tskList(cl.cards).forEach(function (c) { if (c.state === TSK_ST.NOT_DONE) out.push('לא בוצע: ' + c.text + (c.reason ? ' (' + c.reason + ')' : '')); });
+  // the open lines of this work day's summaries (the task's day is its summary's day — also after midnight)
+  tskList(d.tasks && d.tasks.team).forEach(function (t) { if (t.fromSummary && t.day === d.today) out.push('נשאר פתוח: ' + t.text + ' → ' + t.toLabel); });
+  return out.join('\n');
+}
+function tskShare() {
+  var text = tskShareText();
+  if (!text) return;
+  try {
+    if (navigator.share) { navigator.share({ text: text }).catch(function () {}); return; }
+  } catch (e) {}
+  try { window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener'); } catch (e2) {}
+}
+
+/* ---- the managers' fold ---- */
+function tskMgrLoad() {
+  var seq = ++tskMgrSeq, gen = loginGen;
+  tskMgrState = 'loading';
+  tasksRender();
+  api('mgrTasks').then(function (res) {
+    if (seq !== tskMgrSeq || gen !== loginGen) return;
+    if (res && res.success) { tskMgrData = res; tskMgrState = ''; tskMgrErr = ''; }
+    else { tskMgrState = 'error'; tskMgrErr = res && res.transport ? 'אין חיבור לשרת' : tskStr(res && res.error) || 'שגיאה'; }
+    tasksRender();
+  });
+}
+
+/* ---- drawing ---- */
+/** The nav badge: my open tasks + the cards left on my list today. */
+function tskBadge() {
+  var b = tskEl('tasksBadge');
+  if (!b) return;
+  var n = 0;
+  if (tskData) {
+    n += tskList(tskData.tasks && tskData.tasks.mine).filter(function (t) { return t.state === TSK_ST.OPEN; }).length;
+    n += tskN(tskData.use && tskData.use.open);   // B-TSK-1: the use-the-system cards not yet done
+    if (tskData.roles && tskData.roles.opening && tskData.lists) n += tskData.lists.opening.left || 0;
+    if (tskData.roles && tskData.roles.closing && tskData.lists) n += tskData.lists.closing.left || 0;
+  }
+  b.textContent = n ? String(n) : '';
+  b.style.display = n ? 'inline-block' : 'none';
+}
+/** A section is drawn unless the person is typing in it (the typed text and the cursor stay). */
+function tskPut(id, html) {
+  var el = tskEl(id);
+  if (!el) return;
+  var a = document.activeElement;
+  if (a && a !== document.body && typeof el.contains === 'function' && el.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(tskStr(a.tagName))) return;
+  el.innerHTML = html;
+}
+/** The pending press of a card / a task (drawn over the server's state until answered). */
+function tskPendingOf(kind, list, id) {
+  var hit = null;
+  tskQ.forEach(function (it) {
+    if (kind === 'card' && it.action === 'taskTick' && it.params.list === list && it.params.cardId === id && it.params.day === tskDay()) hit = it;
+    if (kind === 'task' && it.action === 'taskSet' && it.params.taskId === id) hit = it;
+    if (kind === 'use' && it.action === 'taskUse' && it.params.cardId === id) hit = it;
+  });
+  return hit;
+}
+function tasksRender() {
+  tskBadge();
+  if (!tskEl('tskHead')) return;
+  var d = tskData;
+  // the head: the day, the roles, today's events, the sources not read, the last words
+  var h = '<div class="tsk-h"><span>📋 ' + esc(d ? d.todayLabel : 'משימות') + '</span>' +
+          '<button class="btn btn-action tsk-reload" type="button" onclick="tasksLoad()" aria-label="רענון">' + (tskState === 'loading' ? '⏳' : '↻') + '</button></div>';
+  if (!d) {
+    h += tskState === 'error' ? '<div class="tsk-err">' + esc(tskErr) + '</div>' : '<div class="loader">טוען משימות...</div>';
+  } else {
+    var r = d.roles || {};
+    h += '<div class="tsk-role">' + (r.opening && r.closing ? 'בסידור היום: פתיחה וגם סגירה (שישי — משמרת הבוקר סוגרת)'
+         : r.opening ? 'בסידור היום: פתיחה ☀️' : r.closing ? 'בסידור היום: סגירה 🌙'
+         : 'היום אין לך פתיחה או סגירה בסידור — אפשר לסמן בשתי הרשימות') + '</div>';
+    if (tskList([]).concat(d.events || []).length) h += '<div class="tsk-ev">📅 היום: ' + esc((d.events || []).join(' · ')) + '</div>';
+    if (tskState === 'error') h += '<div class="tsk-err">' + esc(tskErr) + '</div>';
+    (d.notes || []).forEach(function (n) { h += '<div class="tsk-note">⚠️ ' + esc(n) + '</div>'; });
+    h += '<div class="tsk-snd"><button class="btn btn-action" type="button" onclick="tskSoundToggle()">' + (tskSoundOn() ? '🔔 צליל להזמנות מהאתר: דלוק' : '🔕 צליל להזמנות מהאתר: כבוי') + '</button>' +
+         '<span class="tsk-card-s"> המסך מתרענן לבד כל דקה כשהוא פתוח</span></div>';
+  }
+  if (tskMsg) h += '<div class="tsk-msg ' + (tskMsg.ok ? 'ok' : 'no') + '">' + esc(tskMsg.text) + '</div>';
+  tskPut('tskHead', h);
+  tskPut('tskQueue', tskQueueHtml());
+  if (!d) { ['tskUse', 'tskMine', 'tskOpening', 'tskClosing', 'tskAdd', 'tskReport', 'tskTeam', 'tskMgr'].forEach(function (id) { tskPut(id, ''); }); return; }
+  tskPut('tskUse', tskUseHtml(d));
+  tskPut('tskMine', tskMineHtml(d));
+  var r2 = d.roles || {};
+  var hm = tskStr(d.now).slice(11, 16);
+  var openFirst = r2.opening || (!r2.closing && hm < '16:00');
+  if (tskFold.opening === undefined) tskFold.opening = !!openFirst;
+  if (tskFold.closing === undefined) tskFold.closing = !!r2.closing || (!r2.opening && hm >= '16:00');
+  tskPut('tskOpening', tskListHtml(d, TSK_LIST.OPEN));
+  tskPut('tskClosing', tskListHtml(d, TSK_LIST.CLOSE) );
+  tskPut('tskAdd', tskAddHtml(d));
+  tskPut('tskReport', tskReportHtml(d));
+  tskPut('tskTeam', tskTeamHtml(d) + tskGivenHtml(d));
+  tskPut('tskMgr', (d.isManager || (typeof AppState !== 'undefined' && AppState.isViewer)) ? tskMgrHtml() : '');   // 23/11/2026: a viewer sees the managers' table too (read only)
+}
+function tskQueueHtml() {
+  var h = '';
+  tskQ.forEach(function (it) {
+    var held = it.holdUntil > Date.now() && tskSending !== it.tapId;
+    h += '<div class="tsk-q">' + (held ? '' : '⏳ ') + esc(it.label) +
+         (held ? ' <button class="btn btn-action tsk-undo" type="button" onclick="tskUndo(\'' + it.tapId + '\')">↩︎ ביטול</button>'
+               : it.wait ? ' · ' + (it.why === 'retry' ? 'יישלח שוב בעוד דקה' : 'ממתין לקליטה — שמור בטלפון') : ' · נשלח…') + '</div>';
+  });
+  if (tskNoStore && tskQ.length) h += '<div class="tsk-q no">⚠️ הטלפון לא שומר את הסימון — לא לסגור את האפליקציה עד שהוא נשלח</div>';
+  tskRefused.forEach(function (r) {
+    h += '<div class="tsk-q no">⚠️ לא נרשם: ' + esc(r.label) + ' — ' + esc(r.error) +
+         ' <button class="btn btn-action" type="button" onclick="tskDismiss(\'' + r.tapId + '\')">✕ הבנתי</button></div>';
+  });
+  return h;
+}
+function tskTaskHtml(t, opt) {
+  opt = opt || {};
+  var pend = tskPendingOf('task', '', t.id), closed = t.state !== TSK_ST.OPEN;
+  var h = '<div class="tsk-task' + (closed ? ' closed' : '') + (t.overdue ? ' late' : '') + '">' +
+          '<div class="tsk-task-t">' + esc(t.text) + '</div>' +
+          '<div class="tsk-task-s">' + (opt.showTo ? 'ל' + esc(t.toLabel) + ' · ' : '') + 'מאת ' + esc(t.by) +
+          (t.dueLabel ? ' · ' + esc(t.dueLabel) : '') + (t.overdue ? ' · <b>באיחור</b>' : '') + '</div>';
+  if (closed) h += '<div class="tsk-task-s">' + esc(t.state) + (t.stateBy ? ' · ' + esc(t.stateBy) : '') + (t.stateAt ? ' · ' + esc(t.stateAt) : '') + '</div>';
+  else if (pend) h += '<div class="tsk-task-s">⏳ ' + esc(pend.params.state) + '…</div>';
+  else if (TSK_TASK_RE.test(tskStr(t.id))) {
+    var b = '';
+    if (t.canDone) b += '<button class="btn tsk-yes" type="button" onclick="tskTaskSet(\'' + t.id + '\',\'' + TSK_ST.DONE + '\')">✓ בוצע</button>';
+    if (t.canNotNeeded) b += '<button class="btn btn-action" type="button" onclick="tskTaskSet(\'' + t.id + '\',\'' + TSK_ST.NOT_NEEDED + '\')">לא צריך</button>';
+    if (t.canCancel && opt.cancel) b += '<button class="btn btn-action" type="button" onclick="tskTaskSet(\'' + t.id + '\',\'' + TSK_ST.CANCELLED + '\')">בטל</button>';
+    if (t.canNotFound) b += '<button class="btn btn-action tsk-no" type="button" onclick="tskNfOpen(\'' + t.id + '\')">🔍 לא מצאתי</button>';
+    if (b) h += '<div class="tsk-acts">' + b + '</div>';
+    if (t.canNotFound && tskNf === t.id) {   // the four reasons; "אחר" needs a few words first
+      h += '<div class="tsk-chips">';
+      tskList(tskData && tskData.notFoundReasons).forEach(function (c) {
+        if (!TSK_KEY_RE.test(tskStr(c.key))) return;
+        h += '<button class="mgr-chip" type="button" onclick="tskNfPress(\'' + t.id + '\',\'' + c.key + '\')">' + esc(c.label) + '</button>';
+      });
+      h += '</div><input type="text" maxlength="80" placeholder="במילה או שתיים (חובה ב\'אחר\')" value="' + esc(tskDraft.notes['nf|' + t.id] || '') + '" oninput="tskNote(\'nf\',\'' + t.id + '\', this.value)">';
+    }
+  }
+  return h + '</div>';
+}
+/* ---- B-TSK-1: "use the system" cards ---- */
+/** A press on a use card: done / could not / not mine. Kept on the phone first, like every press here (a card the server no longer shows is not sent). */
+function tskUsePress(id, state) {
+  if (!tskData || !TSK_USE_RE.test(tskStr(id))) return;
+  if (state !== TSK_USE_ST.DONE && state !== TSK_USE_ST.FAILED && state !== TSK_USE_ST.NOT_MINE) return;
+  var card = tskList(tskData.use && tskData.use.cards).filter(function (c) { return c.id === id; })[0];
+  if (!card || tskPendingOf('use', '', id)) return;
+  tskPress('taskUse', { cardId: id, state: state }, '🧭 ' + tskCut(card.title, 60) + ' · ' + state, false);
+  if (state === TSK_USE_ST.FAILED && tskReportSystemOk(card.system) && !tskStr(tskDraft.report.text).trim()) {   // "could not" opens the report, the system already chosen
+    tskDraft.report.system = card.system;
+    tskFold.report = true;
+    tasksRender();
+  }
+}
+/** The use cards of this person: the open ones as cards with a link and three buttons, the handled ones as one folded list. */
+function tskUseHtml(d) {
+  var u = d.use, cards = tskList(u && u.cards).filter(function (c) { return TSK_USE_RE.test(tskStr(c.id)); });   // a card whose id is not the pattern is not drawn
+  if (!cards.length) return '';
+  var open = cards.filter(function (c) { return !c.state || c.state === TSK_USE_ST.FAILED; });
+  // a done card leaves the list at once (Chris's standing decision on every task list); only "not mine" stays, folded, so a mistake can be corrected
+  var rest = cards.filter(function (c) { return c.state === TSK_USE_ST.NOT_MINE; });
+  var h = '<div class="tsk-sec-h">🧭 לנסות במערכת' + (open.length ? ' · ' + open.length : '') + '</div>';
+  if (!open.length) h += '<div class="mgr-empty">אין עכשיו מה לנסות — תודה!</div>';
+  open.forEach(function (c) {
+    var pend = tskPendingOf('use', '', c.id);
+    h += '<div class="tsk-card use' + (pend ? ' pend' : '') + '"><div class="tsk-card-t">' + esc(c.systemLabel) + ' · ' + esc(c.title) + '</div>';
+    if (c.how) h += '<div class="tsk-card-s">' + esc(c.how) + '</div>';
+    if (c.url && TSK_URL_RE.test(tskStr(c.url))) h += '<a class="btn btn-action" href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer">פתח ↗</a>';
+    if (pend) h += '<div class="tsk-card-s">⏳ ' + esc(pend.params.state) + ' · נשמר בטלפון, נשלח…</div>';
+    else if (TSK_USE_RE.test(tskStr(c.id))) {
+      if (c.state === TSK_USE_ST.FAILED) h += '<div class="tsk-card-s">✗ לא הצלחת (' + esc(c.at) + ') — אפשר לנסות שוב</div>';
+      h += '<div class="tsk-acts"><button class="btn tsk-yes" type="button" onclick="tskUsePress(\'' + c.id + '\',\'' + TSK_USE_ST.DONE + '\')">✓ עשיתי</button>' +
+           (c.state === TSK_USE_ST.FAILED ? '' : '<button class="btn tsk-no" type="button" onclick="tskUsePress(\'' + c.id + '\',\'' + TSK_USE_ST.FAILED + '\')">לא הצלחתי</button>') +
+           '<button class="btn btn-action" type="button" onclick="tskUsePress(\'' + c.id + '\',\'' + TSK_USE_ST.NOT_MINE + '\')">לא שלי</button></div>';
+    }
+    h += '</div>';
+  });
+  if (rest.length) {
+    h += '<details class="mgr-fold"><summary>סימנת "לא שלי" · ' + rest.length + '</summary>';
+    rest.forEach(function (c) {
+      h += '<div class="tsk-use-done">· ' + esc(c.title) + ' · ' + esc(c.state) + ' · ' + esc(c.at) +
+           (!tskPendingOf('use', '', c.id) ? ' <button class="btn btn-action" type="button" onclick="tskUsePress(\'' + c.id + '\',\'' + TSK_USE_ST.DONE + '\')">✓ עשיתי בכל זאת</button>' : '') + '</div>';
+    });
+    h += '</details>';
+  }
+  return h;
+}
+/** The managers' view of the same cards: per system, per card, per person (names are in the app as in the rest of this tab; no reasons). */
+function tskUseMgrHtml(m) {
+  var u = m && m.use;
+  if (!u) return '';
+  var h = '<div class="tsk-sec-h">🧭 שימוש במערכות</div>';
+  (u.notes || []).forEach(function (n) { h += '<div class="tsk-note">⚠️ ' + esc(n) + '</div>'; });
+  if (!tskList(u.cards).length) return h + '<div class="mgr-empty">אין כרטיסי שימוש פעילים</div>';
+  tskList(u.systems).forEach(function (s) { h += '<div class="tsk-card-s"><b>' + esc(s.label) + '</b> · ' + tskN(s.done) + ' מתוך ' + tskN(s.meant) + ' עשו</div>'; });
+  tskList(u.cards).forEach(function (c) {
+    h += '<div class="tsk-mark"><b>' + esc(c.id) + '</b> · ' + esc(c.title) + ' · עשו ' + tskN(c.done) + '/' + tskN(c.meant) + (tskN(c.seen) ? ' (נראו במערכת: ' + tskN(c.seen) + ')' : c.check ? '' : ' (סימון עצמי)') +
+         (tskN(c.failed) ? ' · לא הצליחו ' + tskN(c.failed) : '') + (tskN(c.notMine) ? ' · לא שלהם ' + tskN(c.notMine) : '') + '</div>';
+  });
+  var order = [];
+  tskList(u.cards).forEach(function (c) { order.push(c.id); });
+  tskList(u.people).forEach(function (p) {
+    var cells = p.cells || {}, parts = [];
+    order.forEach(function (id) {
+      var x = cells[id];
+      if (!x) return;
+      parts.push((x.state === TSK_USE_ST.DONE ? '✓' : x.state === TSK_USE_ST.FAILED ? '✗' : x.state === TSK_USE_ST.NOT_MINE ? '·' : '○') + ' ' + esc(id) +
+                 (x.state === TSK_USE_ST.DONE && x.seen ? ' (נראה)' : ''));
+    });
+    h += '<div class="tsk-mark"><b>' + esc(p.name) + '</b> · ' + parts.join(' · ') + '</div>';
+  });
+  return h;
+}
+function tskMineHtml(d) {
+  var mine = tskList(d.tasks && d.tasks.mine);
+  var h = '<div class="tsk-sec-h">המשימות שלי</div>';
+  if (!mine.length) return h + '<div class="mgr-empty">אין משימות בשבילך כרגע</div>';
+  mine.forEach(function (t) { h += tskTaskHtml(t, { cancel: true }); });
+  return h;
+}
+function tskCardHtml(d, list, c, n) {
+  var pend = tskPendingOf('card', list, c.id);
+  var state = pend ? pend.params.state : c.state;
+  var cls = state === TSK_ST.DONE ? ' done' : state === TSK_ST.NOT_DONE ? ' notdone' : '';
+  var h = '<div class="tsk-card' + cls + (pend ? ' pend' : '') + '"><div class="tsk-card-t">' + n + '. ' + esc(c.text) + '</div>';
+  if (pend) h += '<div class="tsk-card-s">⏳ ' + esc(state) + ' · נשמר בטלפון, נשלח…</div>';
+  else if (c.state) h += '<div class="tsk-card-s">' + (c.state === TSK_ST.DONE ? '✓ ' : '✗ ') + esc(c.state) + (c.reason ? ' · ' + esc(c.reason) : '') +
+                         (c.note ? ' · ' + esc(c.note) : '') + ' · ' + esc(c.by) + ' ' + esc(c.at) + '</div>';
+  if (TSK_CARD_RE.test(tskStr(c.id)) && !c.retired) {
+    h += '<div class="tsk-acts"><button class="btn tsk-yes" type="button" onclick="tskTick(\'' + list + '\',\'' + c.id + '\',\'' + TSK_ST.DONE + '\')">✓ בוצע</button>' +
+         '<button class="btn tsk-no" type="button" onclick="tskNotDone(\'' + list + '\',\'' + c.id + '\')">✗ לא בוצע</button></div>';
+    if (tskPick === list + '|' + c.id) {
+      h += '<div class="tsk-why"><div class="tsk-why-h">למה לא בוצע?</div><div class="tsk-chips">';
+      tskList(d.reasons).forEach(function (rc) {
+        if (!TSK_KEY_RE.test(tskStr(rc.key))) return;
+        h += '<button class="mgr-chip" type="button" onclick="tskReason(\'' + list + '\',\'' + c.id + '\',\'' + rc.key + '\')">' + esc(rc.label) + '</button>';
+      });
+      h += '</div><input type="text" maxlength="80" placeholder="הערה קצרה (לא חובה; ב&quot;אחר&quot; — חובה)" value="' + esc(tskDraft.notes[list + '|' + c.id] || '') +
+           '" oninput="tskNote(\'' + list + '\',\'' + c.id + '\', this.value)"></div>';
+    }
+    if ((c.choices || []).length && state === TSK_ST.DONE) {
+      h += '<div class="tsk-found">נמצא משהו? ';
+      c.choices.forEach(function (ch, i) {
+        h += '<button class="mgr-chip" type="button" onclick="tskTick(\'' + list + '\',\'' + c.id + '\',\'' + TSK_ST.DONE + '\',\'\',tskChoice(\'' + list + '\',\'' + c.id + '\',' + i + '))">' + esc(ch) + '</button>';
+      });
+      h += '</div>';
+    }
+  }
+  // card 7 of the opening: the tasks given to whoever opens; card 9: last evening's summary and today's events
+  if (list === TSK_LIST.OPEN && c.id === 'OPN-07') {
+    var forOpen = tskList(d.tasks && d.tasks.opening);
+    h += forOpen.length ? '<div class="tsk-inline">' + forOpen.map(function (t) { return tskTaskHtml(t); }).join('') + '</div>'
+                        : '<div class="tsk-card-s">אין משימות למי שפותח היום</div>';
+  }
+  if (list === TSK_LIST.OPEN && c.id === 'OPN-09') {
+    var ls = d.lastSummary;
+    h += '<div class="tsk-card-s">' + (ls ? 'מהסגירה האחרונה (' + esc(ls.by) + ' ' + esc(ls.at) + '): ' + esc((ls.incidents || []).join(', ')) +
+         (ls.note ? ' · ' + esc(ls.note) : '') : 'אין סיכום מהסגירה האחרונה באפליקציה') + '</div>';
+  }
+  return h + '</div>';
+}
+/** The choice of a card by its place (the text itself never goes inside an onclick). */
+function tskChoice(list, id, i) {
+  var c = tskCardOf(list, id);
+  return c && c.choices ? tskStr(c.choices[i]) : '';
+}
+function tskListHtml(d, list) {
+  var l = list === TSK_LIST.OPEN ? d.lists.opening : d.lists.closing, key = list === TSK_LIST.OPEN ? 'opening' : 'closing';
+  var cards = tskList(l.cards);
+  var done = cards.filter(function (c) { var p = tskPendingOf('card', list, c.id); return (p ? p.params.state : c.state) === TSK_ST.DONE; }).length;
+  var h = '<details class="mgr-fold tsk-list"' + (tskFold[key] ? ' open' : '') + ' ontoggle="tskFoldSet(\'' + key + '\', this.open)">' +
+          '<summary>' + (list === TSK_LIST.OPEN ? '☀️ רשימת פתיחה' : '🌙 רשימת סגירה') + ' · ' + done + '/' + cards.length + '</summary>';
+  if (list === TSK_LIST.CLOSE) {
+    var forClose = tskList(d.tasks && d.tasks.closing);
+    if (forClose.length) h += '<div class="tsk-sec-h">משימות למי שסוגר היום</div>' + forClose.map(function (t) { return tskTaskHtml(t); }).join('');
+  }
+  cards.forEach(function (c, i) { h += tskCardHtml(d, list, c, i + 1); });
+  if (list === TSK_LIST.CLOSE) h += tskSummaryHtml(d);
+  return h + '</details>';
+}
+function tskToOptions(d, sel) {
+  var h = '<option value="next"' + (sel === 'next' ? ' selected' : '') + '>המשמרת הבאה (' + esc(d.nextShift) + ')</option>' +
+          '<option value="opener"' + (sel === 'opener' ? ' selected' : '') + '>' + esc(d.openerNext) + '</option>';
+  var shown = false;
+  tskList(d.people).forEach(function (p) {
+    if (!TSK_EMP_RE.test(tskStr(p.id))) return;
+    if (sel === p.id) shown = true;
+    h += '<option value="' + p.id + '"' + (sel === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>';
+  });
+  // R3-SF1: a chosen person the list does not hold (not loaded, or left) is still shown, selected — what is sent is what is seen
+  if (TSK_EMP_RE.test(tskStr(sel)) && !shown) h += '<option value="' + sel + '" selected>' + sel + ' (לא ברשימה)</option>';
+  return h;
+}
+function tskSummaryHtml(d) {
+  var s = d.summary, sd = tskDraft.sum;
+  var pend = tskQ.some(function (it) { return it.action === 'taskSummary' && it.params.day === tskDay(); });
+  var h = '<div class="card tsk-sum"><div class="tsk-sec-h">📝 סיכום משמרת</div>';
+  if (pend) h += '<div class="tsk-card-s">⏳ הסיכום נשמר בטלפון ונשלח…</div>';
+  if (s) {
+    h += '<div class="tsk-ok">✓ נשמר ' + esc(s.at) + ' · ' + esc(s.by) + ' · שיחות גבייה: ' + esc(s.calls) + ' · ' + esc((s.incidents || []).join(', ')) +
+         (s.note ? ' · ' + esc(s.note) : '') + '</div>' +
+         '<button class="btn tsk-share" type="button" onclick="tskShare()">📤 לשלוח לקבוצה</button>' +
+         '<div class="tsk-card-s">שמירה נוספת למטה מתקנת את הסיכום (האחרון קובע). המשימות שכבר נפתחו ממנו נשארות — לא לכתוב אותן שוב.</div>';
+  }
+  h += '<label>כמה שיחות גבייה עשית?</label><div class="tsk-num">' +
+       '<button class="btn btn-action" type="button" onclick="tskCalls(-1)">−</button>' +
+       '<input type="number" inputmode="numeric" min="0" max="999" value="' + esc(sd.calls) + '" oninput="tskDraftSet(\'sum.calls\', this.value)">' +
+       '<button class="btn btn-action" type="button" onclick="tskCalls(1)">＋</button></div>';
+  h += '<label>היה אירוע חריג?</label><div class="tsk-chips">';
+  tskList(d.incidents).forEach(function (c) {
+    if (!TSK_KEY_RE.test(tskStr(c.key))) return;
+    h += '<button class="mgr-chip' + (sd.inc.indexOf(c.key) !== -1 ? ' on' : '') + '" type="button" onclick="tskInc(\'' + c.key + '\')">' + esc(c.label) + '</button>';
+  });
+  h += '</div><label>הערה קצרה — בלי שמות של לקוחות</label><input type="text" maxlength="80" value="' + esc(sd.note) + '" oninput="tskDraftSet(\'sum.note\', this.value)">';
+  h += '<label>מה נשאר פתוח? כל שורה תהיה משימה</label>';
+  sd.open.forEach(function (o, i) {
+    h += '<div class="tsk-open"><input type="text" maxlength="120" placeholder="מה נשאר" value="' + esc(o.text) + '" oninput="tskDraftSet(\'open.' + i + '.text\', this.value)">' +
+         '<select onchange="tskDraftSet(\'open.' + i + '.to\', this.value)">' + tskToOptions(d, o.to) + '</select></div>';
+  });
+  if (sd.open.length < 8) h += '<button class="link-btn" type="button" onclick="tskOpenLine()">＋ עוד שורה</button>';
+  h += '<button class="btn" type="button" onclick="tskSaveSummary()">💾 שמור סיכום</button>';
+  return h + '</div>';
+}
+function tskAddHtml(d) {
+  var a = tskDraft.add;
+  var h = '<details class="mgr-fold"' + (tskFold.add ? ' open' : '') + ' ontoggle="tskFoldSet(\'add\', this.open)"><summary>＋ משימה חדשה</summary>' +
+          '<label>מה צריך לעשות?</label><input type="text" maxlength="120" value="' + esc(a.text) + '" oninput="tskDraftSet(\'add.text\', this.value)">' +
+          '<label>למי?</label><select onchange="tskDraftSet(\'add.to\', this.value)">' + tskToOptions(d, a.to) + '</select>' +
+          '<label>עד מתי?</label><div class="tsk-chips">';
+  var late = tskStr(d.now).slice(0, 10) !== tskStr(d.today);   // after midnight the work day has ended: no "היום" (R3 nit)
+  if (late && a.due === 'today') a.due = 'none';
+  [['today', 'היום'], ['tomorrow', 'מחר'], ['none', 'בלי תאריך']].filter(function (x) { return !(late && x[0] === 'today'); }).forEach(function (x) {
+    h += '<button class="mgr-chip' + (a.due === x[0] ? ' on' : '') + '" type="button" onclick="tskDraftSet(\'add.due\',\'' + x[0] + '\');tasksRender()">' + x[1] + '</button>';
+  });
+  h += '</div>' + (a.due === 'none' ? '' : '<label>שעה (לא חובה)</label><input type="time" value="' + esc(a.time) + '" oninput="tskDraftSet(\'add.time\', this.value)">') +
+       '<button class="btn" type="button" onclick="tskAddTask()">שלח משימה</button>' +
+       '<div class="tsk-card-s">כולם רואים מי נתן את המשימה; מי שנתן אותה, או מנהל/ת, יכולים לבטל.</div></details>';
+  return h;
+}
+/* ---- B-TSK-1 slice 2: "דיווח: תקלה או שיפור" ---- */
+/** Is this system one the server offered? (the id is never typed: a list) */
+function tskReportSystemOk(id) {
+  return !!tskData && !!tskData.report && tskList(tskData.report.systems).some(function (s) { return s.id === id; });
+}
+/** The send: kept on the phone first like every press; the form is emptied at once and the text comes back if the server refuses for good. */
+function tskReportSend() {
+  if (!tskData || !tskData.report) return;
+  var r = tskDraft.report, rep = tskData.report, text = tskStr(r.text).trim();
+  if (!tskReportSystemOk(r.system)) { tskMsg = { ok: false, text: 'צריך לבחור על איזו מערכת הדיווח' }; tasksRender(); return; }
+  if (text.length < tskN(rep.min)) { tskMsg = { ok: false, text: 'צריך לכתוב במילה או שתיים מה קרה (לפחות ' + tskN(rep.min) + ' תווים)' }; tasksRender(); return; }
+  if (tskN(rep.left) < 1) { tskMsg = { ok: false, text: 'כבר שלחת מספיק דיווחים להיום — אפשר להמשיך מחר' }; tasksRender(); return; }
+  var label = tskList(rep.systems).filter(function (s) { return s.id === r.system; })[0];
+  tskDraft.report = { system: '', text: '' };
+  tskFold.report = false;
+  try { var a = document.activeElement; if (a && a !== document.body && a.blur) a.blur(); } catch (e) {}
+  tskPress('taskReport', { system: r.system, text: text.slice(0, 300) }, '📝 דיווח · ' + (label ? label.label : r.system), false);
+}
+/** The form: a fold; the system from a list, the text, send. */
+function tskReportHtml(d) {
+  var rep = d.report;
+  if (!rep || !tskList(rep.systems).length) return '';
+  var r = tskDraft.report, left = tskN(rep.left);
+  var h = '<details class="mgr-fold tsk-report"' + (tskFold.report ? ' open' : '') + ' ontoggle="tskFoldSet(\'report\', this.open)"><summary>📝 דיווח: תקלה או שיפור</summary>' +
+          '<label>על איזו מערכת?</label><select onchange="tskDraftSet(\'report.system\', this.value)"><option value="">בחר/י מערכת…</option>';
+  tskList(rep.systems).forEach(function (s) {
+    if (!/^[A-Za-z0-9-]{1,12}$/.test(tskStr(s.id))) return;
+    h += '<option value="' + esc(s.id) + '"' + (r.system === s.id ? ' selected' : '') + '>' + esc(s.label) + '</option>';
+  });
+  h += '</select><label>מה קרה, או מה היית רוצה שישתפר?</label>' +
+       '<textarea maxlength="' + tskN(rep.max) + '" placeholder="בלי שמות של לקוחות" oninput="tskDraftSet(\'report.text\', this.value)">' + esc(r.text) + '</textarea>' +
+       '<button class="btn" type="button" onclick="tskReportSend()"' + (left < 1 ? ' disabled' : '') + '>שלח דיווח</button>' +
+       '<div class="tsk-card-s">הדיווח מגיע אלינו לבד. נשארו לך ' + left + ' דיווחים להיום.</div></details>';
+  return h;
+}
+function tskTeamHtml(d) {
+  var team = tskList(d.tasks && d.tasks.team);
+  var h = '<details class="mgr-fold"' + (tskFold.team ? ' open' : '') + ' ontoggle="tskFoldSet(\'team\', this.open)"><summary>📋 כל המשימות הפתוחות · ' +
+          (d.tasks ? Number(d.tasks.teamCount) || 0 : 0) + '</summary>';
+  if (!team.length) h += '<div class="mgr-empty">אין משימות פתוחות</div>';
+  team.forEach(function (t) { h += tskTaskHtml(t, { showTo: true, cancel: true }); });
+  return h + '</details>';
+}
+/** Review SF8: the tasks I gave — open, and closed in the last week with how (done / not needed / cancelled) and by whom. */
+function tskGivenHtml(d) {
+  var given = tskList(d.tasks && d.tasks.given);
+  if (!given.length) return '';
+  var h = '<details class="mgr-fold"' + (tskFold.given ? ' open' : '') + ' ontoggle="tskFoldSet(\'given\', this.open)"><summary>📤 משימות שנתתי · ' +
+          given.length + '</summary>';
+  given.forEach(function (t) { h += tskTaskHtml(t, { showTo: true, cancel: true }); });
+  return h + '</details>';
+}
+function tskMgrHtml() {
+  var h = '<details class="mgr-fold"' + (tskFold.mgr ? ' open' : '') + ' ontoggle="tskFoldSet(\'mgr\', this.open)"><summary>🛠 מסך מנהלים — היום ו-7 ימים</summary>';
+  h += '<button class="btn btn-action" type="button" onclick="tskMgrLoad()">' + (tskMgrState === 'loading' ? '⏳ טוען…' : '↻ רענון') + '</button>';
+  if (tskMgrState === 'error') h += '<div class="tsk-err">' + esc(tskMgrErr) + '</div>';
+  var m = tskMgrData;
+  if (!m) return h + '</details>';
+  (m.notes || []).forEach(function (n) { h += '<div class="tsk-note">⚠️ ' + esc(n) + '</div>'; });
+  h += tskUseMgrHtml(m);
+  tskList(m.days).forEach(function (x) {
+    var cls = x.red ? ' red' : x.empty ? ' empty' : x.waiting ? ' wait' : ' ok';
+    var sum = x.summary ? '📝 ' + esc(x.summary.at) + ' · ' + esc(x.summary.by) : x.red ? '🔴 בלי סיכום' : x.waiting ? '⏳ עוד אין סיכום (אדום מ-' + esc(m.redAt) + ')' :
+              x.saturday ? 'שבת' : x.empty ? 'אין סימונים' : '';
+    h += '<div class="tsk-day' + cls + '"><div class="tsk-day-h"><b>' + esc(x.label) + '</b> · ' + sum + '</div>' +
+         '<div class="tsk-card-s">☀️ פתיחה ' + tskN(x.opening.done) + '/' + tskN(x.opening.total) + (x.opening.by.length ? ' · ' + esc(x.opening.by.join(', ')) + ' ' + esc(x.opening.first) : '') +
+         ' · 🌙 סגירה ' + tskN(x.closing.done) + '/' + tskN(x.closing.total) + (x.closing.by.length ? ' · ' + esc(x.closing.by.join(', ')) + ' ' + esc(x.closing.last) : '') + '</div>';
+    tskList(x.opening.marks).concat(tskList(x.closing.marks)).forEach(function (k) {
+      h += '<div class="tsk-mark">' + (k.state === TSK_ST.NOT_DONE ? '✗ ' : '⚠️ ') + esc(k.text) + ' · ' + esc(k.reason) + (k.note ? ' · ' + esc(k.note) : '') + ' · ' + esc(k.by) + '</div>';
+    });
+    if (x.summary) h += '<div class="tsk-mark">שיחות גבייה: ' + esc(x.summary.calls) + ' · ' + esc((x.summary.incidents || []).join(', ')) + (x.summary.note ? ' · ' + esc(x.summary.note) : '') + '</div>';
+    h += '</div>';
+  });
+  var dn = tskList(m.done);
+  if (dn.length) {   // 17/11: a done task leaves every list at once; this is where a manager sees what was done, for whom and by whom
+    h += '<div class="tsk-sec-h">✓ בוצעו לאחרונה · ' + tskN(m.doneCount != null ? m.doneCount : dn.length) + '</div>';
+    dn.forEach(function (t) {
+      h += '<div class="tsk-mark">' + esc(t.text) + ' · ל' + esc(t.toLabel) + ' · מאת ' + esc(t.by) + ' · סומן ' + esc(t.stateBy) +
+           ' ' + esc(t.stateAt) + (t.stateNote ? ' · ' + esc(t.stateNote) : '') + '</div>';
+    });
+  }
+  var nf = tskList(m.notFound);
+  if (nf.length) {   // an order task whose product was not on the shelf: its own line, with the reason (a decision for the owner of the order)
+    h += '<div class="tsk-sec-h">🔍 לא נמצא השבוע · ' + nf.length + '</div>';
+    nf.forEach(function (t) {
+      h += '<div class="tsk-mark">' + esc(t.text) + ' · ' + esc(t.stateReason) + (t.stateNote ? ' · ' + esc(t.stateNote) : '') + ' · ' + esc(t.stateBy) + ' ' + esc(t.stateAt) + '</div>';
+    });
+  }
+  var off = tskList(m.wavedOff);
+  if (off.length) {
+    h += '<div class="tsk-sec-h">נסגרו בלי ביצוע השבוע · ' + off.length + '</div>';
+    off.forEach(function (t) {
+      h += '<div class="tsk-mark">' + esc(t.text) + ' · ל' + esc(t.toLabel) + ' · מאת ' + esc(t.by) + ' · ' + esc(t.state) + ' · ' + esc(t.stateBy) +
+           ' ' + esc(t.stateAt) + (t.stateNote ? ' · ' + esc(t.stateNote) : '') + '</div>';
+    });
+  }
+  h += '<div class="tsk-sec-h">משימות פתוחות לפי אדם · ' + tskN(m.openCount) + '</div>';
+  if (!tskList(m.openByPerson).length) h += '<div class="mgr-empty">אין משימות פתוחות</div>';
+  tskList(m.openByPerson).forEach(function (g) {
+    h += '<div class="mgr-sub">' + esc(g.label) + '</div>';
+    tskList(g.items).forEach(function (t) {
+      h += '<div class="tsk-mark' + (t.overdue ? ' late' : '') + '">' + esc(t.text) + ' · מאת ' + esc(t.by) + (t.dueLabel ? ' · ' + esc(t.dueLabel) : '') + (t.overdue ? ' · <b>באיחור</b>' : '') + '</div>';
+    });
+  });
+  return h + '</details>';
+}
