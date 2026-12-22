@@ -2,7 +2,7 @@
    phone gets a name of its own: the real app and the real schedule on this phone never see it, and it never sees theirs. */
 (function () {
   'use strict';
-  var WORKER = location.pathname.indexOf('/t2-worker/') !== -1, P = WORKER ? 't2w:' : 't2m:', API = 'https://script.google.com/macros/s/AKfycbycDfj596vsJ1Q6YhwkTsmvcdHRgrmSeVVEQJPhWI4Krf1-iD4XOOCooyCIMx92AWQaWA/exec';
+  var WORKER = /\/t\d-worker\//.test(location.pathname), P = WORKER ? 't2w:' : 't2m:', API = 'https://script.google.com/macros/s/AKfycbycDfj596vsJ1Q6YhwkTsmvcdHRgrmSeVVEQJPhWI4Krf1-iD4XOOCooyCIMx92AWQaWA/exec';
   var S = Storage.prototype, g = S.getItem, s = S.setItem, r = S.removeItem;
   S.getItem = function (k) { return g.call(this, P + k); };
   S.setItem = function (k, v) { return s.call(this, P + k, v); };

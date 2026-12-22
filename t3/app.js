@@ -136,8 +136,9 @@
     clear(main);
     var shown = L.shownGroups(CAT, picksNow());
     if (!waiting()) {
-      shown.filter(function (g) { return !g.folded; }).forEach(function (g) { main.appendChild(groupNode(g)); });
-      if (signedIn() && state.me.admin) main.appendChild(adminGroup());
+      // the permissions come right after the first group (22/12/2026): at the end they were below the first screen of a phone and were not found
+      var admin = signedIn() && state.me.admin;
+      shown.filter(function (g) { return !g.folded; }).forEach(function (g, i) { main.appendChild(groupNode(g)); if (admin && !i) main.appendChild(adminGroup()); });
       if (signedIn() && state.me.extra.length) main.appendChild(plainGroup('עוד', state.me.extra.map(function (x) { return { page: x.id, he: x.he, sub: x.sub, url: x.url }; })));
       if (state.my.length) main.appendChild(plainGroup('הכפתורים שלי', state.my.map(function (m) { return { page: 'my', he: m.he, url: m.url }; })));
     }
