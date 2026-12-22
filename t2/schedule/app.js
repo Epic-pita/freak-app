@@ -55,8 +55,9 @@ function forgetKey() {
    The one sign-in (p29, 15/12/2026): someone signed in to the staff app (FREAK צוות, the same site, so its session sits in this browser's
    storage) enters here with no personal link. The page asks the app's service for a pass (five minutes, one use), sends it once to the
    schedule, and gets the person's own key back; from then on it is exactly as if the link had been opened. A key that is already here always
-   wins. Any failure leaves the login card as it always was. Nothing of the app is written or shown here, with one exception (appOutMark): on a
+   wins. Any failure leaves the login card as it always was. Nothing of the app is written or shown here, with two exceptions. appOutMark: on a
    phone that cannot write down "signed out here", the app's session leaves this phone too, or the next opening would sign the person in again.
+   appOutHereTap (22/12/2026, a shared phone): the card's second button, where the person asks for the app's session to leave this phone.
    ================================================================== */
 const APP_API = 'https://script.google.com/macros/s/AKfycbxbWor-Av_lBUTIy5UvDgQmNnxOcXkFsmvTYISqKyDYt4N99wOk8XjUwZdUNz15heVdzA/exec';
 const APP_PAGE = 'https://epic-pita.github.io/freak-app/t2/';
@@ -147,7 +148,27 @@ function appEnterTap() {
     }
   });
 }
-const APP_ENTER_TEXT = 'כניסה דרך FREAK צוות';
+const APP_ENTER_TEXT = 'כניסה דרך FREAK צוות', APP_OUT_TEXT = 'יציאה מ-FREAK צוות בטלפון הזה';
+/** The second button on the login card, for a phone that several people use: the staff app's session leaves THIS phone too, the way the app's own
+ *  "מהטלפון הזה" does it (signOut(false) in its app.js): the phone forgets the session and the name at once, and the service is told, so the
+ *  session is closed there as well. An answer that is on its way sees the session gone (moved) and signs nobody in. */
+function appOutHereTap() {
+  var sid = appSid();
+  [APP_SID_STORE, 'freak_app_me'].forEach(function (k) { try { window.localStorage.removeItem(k); } catch (e) {} });
+  if (sid) appOutTell(sid, 3);
+  var out = document.getElementById('btnAppOut'), app = document.getElementById('btnAppEnter'), msg = document.getElementById('loginValidationMsg');
+  if (out) out.style.display = 'none';
+  if (app) app.textContent = appEnterText();
+  if (msg) { msg.textContent = 'יצאת מ-FREAK צוות בטלפון הזה.'; msg.style.color = 'var(--text)'; msg.style.display = 'block'; }
+}
+/** The service closes the session. Nothing waits for it: the phone is out either way, as in the app. Google sometimes hands a POST over as a GET. */
+function appOutTell(sid, left) {
+  fetchT(APP_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ a: 'signout', sid: sid, everywhere: false }) }, APP_PASS_MS)
+    .then(function (res) { return res.json(); })
+    .then(function (ans) { if (left > 1 && ans && (ans.error === 'GET_NOT_POST' || ans.code === 'GET_NOT_POST')) appOutTell(sid, left - 1); })
+    .catch(function () {});
+}
 
 /* ==================================================================
    Transport (same shape as the POS)
@@ -473,8 +494,8 @@ function doLogout(sure) {
   var qWait = sure === true ? [] : clockQWaiting();
   if (qWait.length) {
     var lost = clockQNoStore || qWait.length > CLOCK_Q_PER_OWNER;
-    openAppModal('⏳ לחיצה שלא נשלחה', 'יש לחיצה שלא נשלחה לשעון הנוכחות (' + clockQText(qWait) + ').\nאם מתנתקים עכשיו היא לא נשלחת: היא נשארת שמורה בטלפון הזה, ' +
-      'ותישלח כשנכנסים שוב מהקישור האישי בטלפון הזה.' + (lost ? ' ⚠️ הטלפון לא שמר את כל הלחיצות — מה שלא נשמר יאבד, ואז לבקש תיקון ב"🧾 השעות שלי".' : ''),
+    openAppModal('⏳ לחיצה שלא נשלחה', 'יש לחיצה שלא נשלחה לשעון הנוכחות (' + clockQText(qWait) + ').\nאם מתנתקים עכשיו היא לא נשלחת. היא נשארת שמורה בטלפון הזה ' +
+      'ותישלח כשמתחברים שוב מהטלפון הזה.' + (lost ? ' ⚠️ הטלפון לא שמר את כל הלחיצות. מה שלא נשמר יאבד. אפשר לבקש עליו תיקון ב"🧾 השעות שלי".' : ''),
       false, 'להתנתק בכל זאת', function () { doLogout(true); });
     return;
   }
@@ -485,14 +506,14 @@ function doLogout(sure) {
     var tLost = typeof tskQLost === 'function' && tskQLost();
     openAppModal('⏳ סימון שלא נשלח', 'יש ' + tWait + ' סימונים של משימות שעוד לא נשלחו.\n' + (tLost
       ? '⚠️ הטלפון לא שמר אותם: אם מתנתקים עכשיו הם יאבדו. כדאי לחכות לקליטה, או לסמן אותם שוב אחרי הכניסה.'
-      : 'אם מתנתקים עכשיו הם לא נשלחים: הם נשארים שמורים בטלפון הזה, ויישלחו כשנכנסים שוב מהקישור האישי בטלפון הזה.'),
+      : 'אם מתנתקים עכשיו הם לא נשלחים. הם נשארים שמורים בטלפון הזה ויישלחו כשמתחברים שוב מהטלפון הזה.'),
       false, 'להתנתק בכל זאת', function () { doLogout(true); });
     return;
   }
   // 21/12: the same for the guides' reports that were not sent, and for marks on a group that were not saved
   if (sure !== true && window.FreakGuides && (window.FreakGuides.waiting() || window.FreakGuides.unsaved())) {
-    openAppModal('⏳ דיווח של חוג שלא נשלח', 'יש דיווח נוכחות של חוג שעוד לא נשלח או לא נשמר.\nאם מתנתקים עכשיו הוא לא נשלח: הוא נשאר בטלפון הזה, ' +
-      'וממשיך כשנכנסים שוב באותו שם בטלפון הזה.', false, 'להתנתק בכל זאת', function () { doLogout(true); });
+    openAppModal('⏳ דיווח של חוג שלא נשלח', 'יש דיווח נוכחות של חוג שעוד לא נשלח או לא נשמר.\nאם מתנתקים עכשיו הוא לא נשלח. הוא נשאר בטלפון הזה ' +
+      'ומחכה לך עד שמתחברים שוב מהטלפון הזה.', false, 'להתנתק בכל זאת', function () { doLogout(true); });
     return;
   }
   if (window.FreakGuides) window.FreakGuides.reset();
@@ -603,7 +624,7 @@ function loadMyShifts() {
             '<div class="card" style="border-color:#78350f">' +
               '<div class="card-title" style="margin-bottom:6px;">לא הצלחנו לשייך אליך משמרות</div>' +
               '<div class="card-desc">' + res.ambiguousCount + ' תאים בלוח מכילים שם פרטי בלבד, או שם ששייך ליותר מעובד אחד, ' +
-              'ולכן לא שויכו אליך בוודאות. <b>אל תניח שאינך משובץ</b> — פנה לכריס לבדיקה.</div>' +
+              'ולכן לא שויכו אליך בוודאות. <b>אל תניח שאינך משובץ</b>. פנה למנהל לבדיקה.</div>' +
             '</div>';
         } else {
           container.innerHTML = boardNote +
@@ -696,7 +717,7 @@ function loadMyShifts() {
         note.style.borderColor = '#78350f';
         note.innerHTML = '<div class="card-desc">⚠️ ' + res.ambiguousCount +
           ' תאים בלוח מכילים שם פרטי בלבד, או שם ששייך ליותר מעובד אחד, ולכן לא שויכו אליך בוודאות. ' +
-          'אם חסרה לך משמרת — פנה לכריס.</div>';
+          'אם חסרה לך משמרת, פנה למנהל.</div>';
         container.appendChild(note);
       }
     });
@@ -933,7 +954,7 @@ function renderMgrFresh() {
 
 /** View only (23/11/2026): false = the managers' tab shows and reads, and has no control that changes anything (the server refuses it too). */
 function mgrCanEdit() { return AppState.canEdit !== false; }
-var MGR_VIEW_ONLY_LINE = 'המסך הזה לצפייה בלבד. שינויים עושים כריס או מנהל מאשר.';
+var MGR_VIEW_ONLY_LINE = 'המסך הזה לצפייה בלבד. שינויים עושה מנהל מאשר.';
 
 function mgrEl(tag, cls, html) {
   var e = document.createElement(tag);
@@ -997,7 +1018,7 @@ function renderManager(box, res) {
     for (var i = 0; i < STATUS_STATES.length; i++) if (STATUS_STATES[i].key === k) return STATUS_STATES[i].text || k;
     return k;
   });
-  // Chris 16/10: only who CAN work stands out (wants / if needed). "לא יכול" is not shown here; a day off is a small grey note —
+  // the manager, 16/10: only who CAN work stands out (wants / if needed). "לא יכול" is not shown here; a day off is a small grey note —
   // once under the day when the person is off in every shift of that day, else under the shift.
   var AV_CANT = 'לא יכול', AV_OFF = 'חופש/מחלה';
   var offIx = (av.statuses || []).indexOf(AV_OFF);
@@ -1096,7 +1117,7 @@ function mgrDecide(action, params, btn) {
 }
 
 /**
- * 17/10 (Chris, after his first publish: "איפה הסיכום שעות? איך אני מפרסם תמונה לצוות לקבוצת וואטסאפ?"): the two things a
+ * 17/10 (the manager, after the first publish: "איפה הסיכום שעות? איך אני מפרסם תמונה לצוות לקבוצת וואטסאפ?"): the two things a
  * manager does once a week is published — on the strip at the top (always in sight) and on the published card.
  */
 function mgrPubActs() {
@@ -2047,7 +2068,7 @@ function renderMgrSubmit(s) {
   if ((s.unknown || []).length) card.appendChild(mgrEl('div', 'mgr-note', '⚠️ הגשה בשם שאינו בטאב עובדים: ' + esc(s.unknown.join(', '))));
   if ((s.badFlags || []).length) card.appendChild(mgrEl('div', 'mgr-note', '⚠️ ערך לא מוכר בעמודה "נספר בתקציב השעות": ' + esc(s.badFlags.join(', ')) + ' — כן / לא / מנהל שעתי'));
   if (!s.absencesChecked) card.appendChild(mgrEl('div', 'mgr-legend', 'היומן עוד לא נקרא היום — מי שנעדר כל השבוע עדיין ברשימת החסרים.'));
-  // who has to submit, and what 🔁 means — said on the card (Chris 16/10: instructors in the list, 🔁 not understood)
+  // who has to submit, and what 🔁 means — said on the card (the manager, 16/10: instructors in the list, 🔁 not understood)
   card.appendChild(mgrEl('div', 'mgr-legend', 'מי צריך להגיש: מי שנספר בתקציב השעות (טאב עובדים, העמודה "נספר בתקציב השעות"; ריק = לפי השיוך — מי ששיוך המטרות שלו כולל "חנות"). ' +
     'מי שלא מגיש (מנחה, למשל) — "לא" בעמודה. 🔁 = לא הגיש לשבוע הזה, אבל שמר אילוצים קבועים באפליקציה — הם נחשבים הגשה.'));
   card.appendChild(mgrEl('div', 'mgr-legend', s.alertsOn ? '📧 התראות במייל פועלות' : '📧 התראות במייל כבויות — מפעילים מהתפריט בגיליון'));
@@ -6702,7 +6723,7 @@ function triggerTrainingRequest(sk) {
     // המחרוזת — SyntaxError שהשתיק את כל הפורטל מ-@27 עד @40 (15/09).
     'בקשת הכשרה ל"' + sk.name + '" לרמה: ' + sk.needLabel + '. ' +
     (sk.trainers.length ? 'מי שיכול להכשיר: ' + sk.trainers.join(', ')
-                        : 'אין כרגע עובד מוסמך להכשיר — הבקשה תגיע לכריס.') +
+                        : 'אין כרגע עובד מוסמך להכשיר. הבקשה תגיע למנהל.') +
     ' אפשר להוסיף הערה:',
     true,
     // חמישה פרמטרים: הקולבק הוא החמישי. הגרסה הקודמת העבירה אותו רביעי
@@ -6795,7 +6816,7 @@ function loadOpenSwaps() {
 function triggerTakeSwapConfirm(swapId) {
   openAppModal(
     'אישור לקיחת משמרת',
-    'האם לאשר לקיחת משמרת זו? לאחר אישורך הבקשה תועבר לאישור כריס/ערן ותזכה אותך ב-' + KARMA_BOOST + ' נקודות קארמה.',
+    'האם לאשר לקיחת משמרת זו? לאחר אישורך הבקשה תועבר לאישור המנהלים ותזכה אותך ב-' + KARMA_BOOST + ' נקודות קארמה.',
     false,
     'אני לוקח',
     function() {
@@ -6842,7 +6863,7 @@ function triggerShiftSwapPrompt(shift) {
             // (התא השתנה, היום נסגר) — והעובד היה יוצא מכאן בטוח
             // שהמשמרת שלו מסומנת להחלפה בלוח שכולם רואים.
             if (res.gridMarked === false) {
-              showToast('הבקשה נרשמה, אך הלוח לא סומן — יש לוודא מול כריס', 'error');
+              showToast('הבקשה נרשמה, אך הלוח לא סומן. יש לוודא מול המנהל', 'error');
             } else {
               showToast('בקשת ההחלפה פורסמה בלוח!', 'success');
             }
@@ -6871,8 +6892,8 @@ function showLinksOnlyNotice(invalid, signedOut) {
   var hint = document.getElementById('loginHint');
   if (hint) hint.textContent = on ? 'נכנסים בכפתור, או בקישור האישי שקיבלת מהמנהל.' : 'נכנסים בקישור האישי.';   // there is no list of names here
   msg.textContent = invalid ? (on ? '⚠️ הקישור הזה אינו תקף. אפשר להיכנס בכפתור, או לבקש מהמנהל קישור חדש ולהדביק אותו כאן.'
-                                  : '⚠️ הקישור הזה אינו תקף — בקש מהמנהל קישור חדש, והדבק אותו כאן.')
-                  : stay ? 'יצאת מהסידור. במכשיר הזה עדיין מחוברים ל-FREAK צוות' + (n ? ' (' + n + ')' : '') + '. בטלפון משותף יוצאים גם משם.'
+                                  : '⚠️ הקישור הזה אינו תקף. לבקש מהמנהל קישור חדש ולהדביק אותו כאן.')
+                  : stay ? 'יצאת מהסידור. בטלפון הזה עדיין מחוברים ל-FREAK צוות' + (n ? ' (' + n + ')' : '') + '. בטלפון משותף לוחצים גם על "' + APP_OUT_TEXT + '".'
                   : on ? '' : '🔗 הכניסה לפורטל היא דרך הקישור האישי שקיבלת מהמנהל. אפשר להדביק אותו כאן:';
   msg.style.display = msg.textContent ? 'block' : 'none';
   msg.style.color = on && !invalid ? 'var(--text)' : '';
@@ -6882,13 +6903,15 @@ function showLinksOnlyNotice(invalid, signedOut) {
   if (box) box.style.display = 'block';
   var app = document.getElementById('btnAppEnter');
   if (app) { app.textContent = appEnterText(); app.style.display = on ? '' : 'none'; }
+  var out = document.getElementById('btnAppOut');   // a shared phone: shown whenever the app's session is on this phone and could enter here
+  if (out) { out.textContent = APP_OUT_TEXT; out.style.display = on && appSid() ? '' : 'none'; }
   var paste = document.getElementById('btnPasteLogin');
   if (paste) paste.className = on ? 'btn btn-secondary' : 'btn';   // one main button on the card
 }
 
 /** Before a second start in the same page (the app's sign-in gave a key): the card goes back to "connecting". */
 function hideLinksOnlyNotice() {
-  ['pasteBox', 'btnAppEnter', 'loginValidationMsg'].forEach(function (id) { var el = document.getElementById(id); if (el) el.style.display = 'none'; });
+  ['pasteBox', 'btnAppEnter', 'btnAppOut', 'loginValidationMsg'].forEach(function (id) { var el = document.getElementById(id); if (el) el.style.display = 'none'; });
   var loader = document.getElementById('initLoader');
   if (loader) loader.style.display = '';
 }
