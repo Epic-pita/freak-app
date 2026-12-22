@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- The admin screen (b1.11). It loads only its own files and talks only to the sign-in service. The service decides who may read or change
+     anything here; this file is public and holds no name and no list. tests/part_d_admin.test.js holds this exact policy as a contract. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#16262e">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<script src="./try.js?v=2200"></script>
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="stylesheet" href="./admin.css?v=2200">
+<title>FREAK הרשאות</title>
+</head>
+<body>
+<header id="top"><div>
+  <h1>הרשאות</h1>
+  <a id="back" href="./index.html">לאפליקציה</a>
+  <button id="refresh" type="button" class="quiet">לרענן</button>
+</div></header>
+<main>
+  <p id="testnote" class="hide">עותק בדיקה: האנשים כאן מומצאים.</p>
+  <p id="state" role="status">טוען…</p>
+  <div id="screen" class="hide">
+    <section id="peopleBox">
+      <label for="q">חיפוש לפי שם</label>
+      <input id="q" type="search" autocomplete="off">
+      <p id="none" class="dim hide">אין עובד פעיל בשם הזה. מוסיפים אנשים ברשימת העובדים.</p>
+      <div id="goneAdmins" class="hide"></div>
+      <p id="gone" class="note hide"></p>
+      <div id="people"></div>
+      <p class="dim">הסידור, השעון ומשימות הצוות פתוחים לכל עובד פעיל. מי שעוזב: משנים את הסטטוס ברשימת העובדים ואז פותחים את המסך הזה פעם אחת. האפליקציה, הסידור ועריכת הגיליונות נסגרים. קוד אישי ישן והקוד המשותף של המנחים לא נסגרים מכאן. גישה שניתנה ביד בדרייב לא נסגרת מכאן.</p>
+    </section>
+    <section id="logBox">
+      <h2>שינויים אחרונים</h2>
+      <div id="log"></div>
+    </section>
+  </div>
+</main>
+<div id="msg" role="status" class="hide"></div>
+<script src="./config.js?v=2200"></script>
+<script src="./logic.js?v=2200"></script>
+<script src="./admin.js?v=2200"></script>
+</body>
+</html>
