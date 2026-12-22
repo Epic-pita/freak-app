@@ -17,9 +17,20 @@
     }
     d.textContent = text;
   }
+  // What the sign-in service answered to this page, in the strip: one picture of the screen then tells what happened. No name, no number, no key.
+  var said = 'שירות הכניסה: עוד לא ענה', first = '', f0 = window.fetch;
+  function strip() { if (first) line(first + ' [גרסה 20:01 · ' + said + ']'); }
+  if (!/\/schedule\/[^/]*$/.test(location.pathname)) window.fetch = function (u, o) {
+    var out = f0.apply(this, arguments), isMe = false;
+    try { isMe = JSON.parse(o.body).a === 'me'; } catch (e) { /* another request */ }
+    if (isMe) out.then(function (x) { return x.clone().json(); }).then(function (a) {
+      said = a && a.ok === true ? 'שירות הכניסה: ענה · ניהול הרשאות: ' + (a.me && a.me.admin === true ? 'כן' : 'לא') : 'שירות הכניסה: תקלה (' + String(a && a.code).slice(0, 20) + ')'; strip();
+    }).catch(function () { said = 'שירות הכניסה: לא ענה'; strip(); });
+    return out;
+  };
   var isApp = !/\/schedule\/[^/]*$/.test(location.pathname);
   document.addEventListener('DOMContentLoaded', function () {
-    line(WORKER ? 'ניסיון, בתור עובד רגיל. האנשים מומצאים ושום דבר לא נרשם במערכת האמיתית.' : 'ניסיון, בתור מנהל. האנשים מומצאים ושום דבר לא נרשם במערכת האמיתית.');
+    first = WORKER ? 'ניסיון, בתור עובד רגיל. האנשים מומצאים ושום דבר לא נרשם במערכת האמיתית.' : 'ניסיון, בתור מנהל. האנשים מומצאים ושום דבר לא נרשם במערכת האמיתית.'; if (isApp) strip(); else line(first);
     if (!WORKER || !isApp || localStorage.getItem('freak_app_session')) return;
     line('נכנסים בתור עובד לדוגמה…');
     var tries = 0;
