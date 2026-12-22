@@ -8,11 +8,14 @@
   <meta name="theme-color" content="#0f172a">
   <title>FREAK TLV | פורטל עובדים</title>
   <meta name="robots" content="noindex">
+  <link rel="manifest" href="./manifest.webmanifest">
   <script src="../try.js"></script>
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./guides.css?v=p32">
-  <link rel="stylesheet" href="./help.css?v=p32">
+  <link rel="stylesheet" href="./guides.css?v=p34">
+  <link rel="stylesheet" href="./groups.css?v=p34">
+  <link rel="stylesheet" href="./help.css?v=p34">
+  <link rel="stylesheet" href="./mymonth.css?v=p34">
   <style>
     :root {
       --bg: #090d16;
@@ -610,6 +613,35 @@
     .tsk-day-h { word-break: break-word; }
     .tsk-mark { font-size: 12.5px; color: var(--text-muted); padding: 3px 0; word-break: break-word; }
     .tsk-mark.late { color: #fca5a5; }
+    /* S-TRN (15/11): procedure cards and approvals (training.js) */
+    .trn-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; margin: 18px 0 6px; }
+    .trn-reload { min-height: 44px; min-width: 44px; width: auto; margin: 0; flex: none; }
+    .trn-how { width: auto; display: inline-flex; min-height: 44px; padding: 4px 14px; margin: 8px 0 0; }
+    .trn-row { background: var(--card-inner); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; margin-bottom: 8px; }
+    .trn-row.ok { border-color: #166534; }
+    .trn-row-t { font-size: 15px; line-height: 1.5; word-break: break-word; }
+    .trn-row-s { font-size: 12.5px; color: var(--text-muted); margin-top: 4px; line-height: 1.5; word-break: break-word; }
+    .trn-open { width: auto; display: inline-flex; min-height: 44px; padding: 4px 14px; margin: 8px 0 0; }
+    .trn-chip { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--border); vertical-align: middle; }
+    .trn-chip.solo { border-color: #166534; color: #86efac; }
+    .trn-chip.with { border-color: #b45309; color: #fcd34d; }
+    .trn-chip.none { color: var(--text-muted); }
+    .trn-confirm { margin-top: 8px; border: 1px dashed var(--primary); border-radius: 9px; padding: 8px 10px; }
+    .trn-confirm input[type="date"] { display: block; width: 100%; min-height: 44px; margin: 4px 0 8px; font-size: 16px; }
+    .trn-confirm-t { font-size: 14.5px; font-weight: 700; margin-bottom: 8px; word-break: break-word; }
+    .trn-trainee { min-height: 44px; margin: 0 6px 6px 0; }
+    .trn-sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 90; }
+    .trn-sheet { position: fixed; inset-inline: 8px; bottom: 76px; top: 8vh; overflow-y: auto; background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; z-index: 91; }
+    .trn-x { width: auto; min-height: 44px; min-width: 44px; margin: 0 0 8px; }
+    .trn-card-h { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+    .trn-steps { padding-inline-start: 22px; margin: 0 0 8px; font-size: 16px; line-height: 1.65; }
+    .trn-steps li { margin-bottom: 6px; word-break: break-word; }
+    .trn-meta { font-size: 12.5px; color: var(--text-muted); margin-bottom: 6px; }
+    .trn-mine { font-size: 14px; line-height: 1.5; }
+    .trn-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .trn-table { border-collapse: collapse; font-size: 12.5px; min-width: 100%; }
+    .trn-table th, .trn-table td { border: 1px solid var(--border); padding: 4px 6px; text-align: center; white-space: nowrap; }
+    .trn-table .trn-name { position: sticky; inset-inline-start: 0; background: var(--card-bg); text-align: start; }
 
     .clock-card { border-color: #334155; }
     .clock-card.clock-on { border-color: #166534; }
@@ -804,6 +836,7 @@
         <div id="clockCard"></div>
         <details class="mgr-fold clock-fold" id="clockDetHours"><summary>🧾 השעות שלי</summary><div id="clockHours"></div></details>
         <div id="clockSheet" class="mgr-picker"></div>
+        <div id="myMonthRoot"></div>
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
           <h3 style="font-size: 17px;">המשמרות שלי השבוע</h3>
           <span id="karmaPill" class="card-tag" style="display:none;"></span>
@@ -811,6 +844,7 @@
         <div id="myShiftsContainer">
           <div class="loader">טוען משמרות...</div>
         </div>
+        <div id="myDocsRoot"></div>
       </div>
 
       <!-- S-TSK (20/10): the daily tasks — the opening / closing lists, the shift summary, tasks to a person, the managers' fold (tasks.js) -->
@@ -840,6 +874,8 @@
         <div id="skillsContainer">
           <div class="loader">טוען כישורים...</div>
         </div>
+        <!-- S-TRN (15/11): the procedure cards, the approvals and the managers' matrix (training.js) -->
+        <div id="trnRoot"></div>
       </div>
 
       <!-- TAB 2: הלוח השבועי המלא -->
@@ -937,6 +973,7 @@
         <details class="mgr-fold"><summary>🔍 בדיקת השבוע</summary><div id="mgrCheck"></div></details>
         <details class="mgr-fold" id="mgrDetStaff"><summary>👥 צוות</summary><div id="mgrStaff"></div></details>
         <details class="mgr-fold" id="mgrDetClock"><summary>⏱ נוכחות</summary><div id="mgrClock"></div></details>
+        <details class="mgr-fold" id="mgrDetHoursOk" hidden><summary>✅ אישור שעות</summary><div id="mgrHoursOk"></div></details>
         <div id="mgrSaveBar" class="mgr-savebar"></div>
         <div id="mgrPicker" class="mgr-picker"></div>
         <div id="mgrDaySheet" class="mgr-picker"></div>
@@ -979,16 +1016,19 @@
       <!-- 21/12 (guides.js): the guides' groups, only for a person the server marks once the groups are connected -->
       <div id="navGuides" class="nav-item" data-tab="tabGuides" onclick="switchTab('tabGuides')" style="display:none">
         <span id="guidesBadge" class="badge"></span>
-        <span><i>🎲</i> מנחים</span>
+        <span><i>🎲</i> חוגים</span>
       </div>
     </nav>
   </section>
 
-  <script src="./app.js?v=p32"></script>
-  <script src="./tasks.js?v=p32"></script>
-  <script src="./alerts.js?v=p32"></script>
-  <script src="./guides.js?v=p32"></script>
-  <script src="./help.js?v=p32"></script>
+  <script src="./app.js?v=p34"></script>
+  <script src="./tasks.js?v=p34"></script>
+  <script src="./alerts.js?v=p34"></script>
+  <script src="./training.js?v=p34"></script>
+  <script src="./guides.js?v=p34"></script>
+  <script src="./groups.js?v=p34"></script>
+  <script src="./mymonth.js?v=p34"></script>
+  <script src="./help.js?v=p34"></script>
   <script>
     // Service worker: the shell is cached so the portal opens with no signal; index.html itself
     // is network-first (see sw.js). Registration failure is silent — the page works without it.
