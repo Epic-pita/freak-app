@@ -335,6 +335,8 @@
   /** The service did not answer (or not in full) and the page shows the buttons kept on the phone: said in writing, taken away by the next good answer. */
   var STALE = 'לא הצלחתי להתחבר כרגע. הכפתורים כאן הם מהפעם הקודמת ואולי חסר כפתור. לבדוק קליטה ולפתוח שוב בעוד דקה.';
   function stale(on) { if (on) say(STALE); else if ($('msg').textContent === STALE) say(''); }
+  /** The signal is back, or the app is in front again, while the line is up: asked again without closing and opening. */
+  function again() { if (state.sid && !document.hidden && $('msg').textContent === STALE) refresh(); }
   function refresh() {
     var asked = state.sid;
     // A phone that holds a session but no stored answer has no buttons to show yet (b1.6): it says what it is doing.
@@ -413,6 +415,8 @@
     document.head.appendChild(s);
     // A stored session is never dropped here, even when the stored answer is missing or old: the service decides.
     if (state.sid) refresh();
+    window.addEventListener('online', again);
+    document.addEventListener('visibilitychange', again);
   }
 
   /* ---------- install ---------- */
