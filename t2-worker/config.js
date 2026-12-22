@@ -9,7 +9,7 @@
  */
 (function (root) {
   'use strict';
-  var CONFIG = { api: 'https://script.google.com/macros/s/AKfycbxbWor-Av_lBUTIy5UvDgQmNnxOcXkFsmvTYISqKyDYt4N99wOk8XjUwZdUNz15heVdzA/exec', clientId: '257565221124-sorn1evkp2mp7je995u80teb3893tfbc.apps.googleusercontent.com', test: true };
+  var CONFIG = { api: 'https://script.google.com/macros/s/AKfycbycDfj596vsJ1Q6YhwkTsmvcdHRgrmSeVVEQJPhWI4Krf1-iD4XOOCooyCIMx92AWQaWA/exec', clientId: '257565221124-sorn1evkp2mp7je995u80teb3893tfbc.apps.googleusercontent.com', test: true };
   if (typeof module !== 'undefined' && module.exports) module.exports = CONFIG;
   else root.FREAK_CONFIG = CONFIG;
 })(typeof self !== 'undefined' ? self : this);

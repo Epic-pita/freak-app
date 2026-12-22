@@ -16,8 +16,8 @@
    the SHELL list of sw.js — all four the same (test_portal_client checks). The ?v= makes a new app.js a new
    address, so the Pages CDN cannot serve an old app.js next to a new sw.js (seen 10/10 with p2).
    ================================================================== */
-const API_URL = 'https://script.google.com/macros/s/AKfycbwK2V29rlEYyg4Upp4bOWl02M0JxriHeFedfB5hwG8QQBs5vhxRs0EwNZ1CVWehVZnMCw/exec';
-const BUILD = 'p30';
+const API_URL = 'https://script.google.com/macros/s/AKfycbx9D2T285qoCVVmWlsRFQ3cxmgZiHKP8ic66ZQlvcST_DE_OfumE_F2vuMxpj7ALeii1g/exec';
+const BUILD = 'p31';
 
 /* ==================================================================
    The key (personal link)
@@ -59,7 +59,7 @@ function forgetKey() {
    phone that cannot write down "signed out here", the app's session leaves this phone too, or the next opening would sign the person in again.
    appOutHereTap (22/12/2026, a shared phone): the card's second button, where the person asks for the app's session to leave this phone.
    ================================================================== */
-const APP_API = 'https://script.google.com/macros/s/AKfycbxbWor-Av_lBUTIy5UvDgQmNnxOcXkFsmvTYISqKyDYt4N99wOk8XjUwZdUNz15heVdzA/exec';
+const APP_API = 'https://script.google.com/macros/s/AKfycbycDfj596vsJ1Q6YhwkTsmvcdHRgrmSeVVEQJPhWI4Krf1-iD4XOOCooyCIMx92AWQaWA/exec';
 const APP_PAGE = 'https://epic-pita.github.io/freak-app/t2/';
 const APP_SID_STORE = 'freak_app_session';      // the app's
 const APP_OUT_STORE = 'freak_schedule_app_out'; // "signed out here": the end of the session id that must not enter by itself again

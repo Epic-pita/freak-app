@@ -115,6 +115,14 @@
     box.appendChild(grid);
     return box;
   }
+  /** The admin screen's button: in this page's own folder, so the installed app keeps it in its own window and with its own sign-in. */
+  function adminGroup() {
+    var box = el('section', 'group'), grid = el('div', 'grid');
+    box.appendChild(el('h2', null, 'ניהול ההרשאות'));
+    grid.appendChild(linkNode('admin', 'הרשאות', 'מה פתוח לכל אחד', './admin.html', true));
+    box.appendChild(grid);
+    return box;
+  }
   function plainGroup(title, items) {
     var box = el('section', 'group');
     box.appendChild(el('h2', null, title));
@@ -128,7 +136,9 @@
     clear(main);
     var shown = L.shownGroups(CAT, picksNow());
     if (!waiting()) {
-      shown.filter(function (g) { return !g.folded; }).forEach(function (g) { main.appendChild(groupNode(g)); });
+      // the permissions come right after the first group (22/12/2026): at the end they were below the first screen of a phone and were not found
+      var admin = signedIn() && state.me.admin;
+      shown.filter(function (g) { return !g.folded; }).forEach(function (g, i) { main.appendChild(groupNode(g)); if (admin && !i) main.appendChild(adminGroup()); });
       if (signedIn() && state.me.extra.length) main.appendChild(plainGroup('עוד', state.me.extra.map(function (x) { return { page: x.id, he: x.he, sub: x.sub, url: x.url }; })));
       if (state.my.length) main.appendChild(plainGroup('הכפתורים שלי', state.my.map(function (m) { return { page: 'my', he: m.he, url: m.url }; })));
     }
