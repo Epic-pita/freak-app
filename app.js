@@ -115,6 +115,14 @@
     box.appendChild(grid);
     return box;
   }
+  /** The admin screen's button: in this page's own folder, so the installed app keeps it in its own window and with its own sign-in. */
+  function adminGroup() {
+    var box = el('section', 'group'), grid = el('div', 'grid');
+    box.appendChild(el('h2', null, 'ניהול ההרשאות'));
+    grid.appendChild(linkNode('admin', 'הרשאות', 'מה פתוח לכל אחד', './admin.html', true));
+    box.appendChild(grid);
+    return box;
+  }
   function plainGroup(title, items) {
     var box = el('section', 'group');
     box.appendChild(el('h2', null, title));
@@ -128,7 +136,9 @@
     clear(main);
     var shown = L.shownGroups(CAT, picksNow());
     if (!waiting()) {
-      shown.filter(function (g) { return !g.folded; }).forEach(function (g) { main.appendChild(groupNode(g)); });
+      // the permissions come right after the first group (22/12/2026): at the end they were below the first screen of a phone and were not found
+      var admin = signedIn() && state.me.admin;
+      shown.filter(function (g) { return !g.folded; }).forEach(function (g, i) { main.appendChild(groupNode(g)); if (admin && !i) main.appendChild(adminGroup()); });
       if (signedIn() && state.me.extra.length) main.appendChild(plainGroup('עוד', state.me.extra.map(function (x) { return { page: x.id, he: x.he, sub: x.sub, url: x.url }; })));
       if (state.my.length) main.appendChild(plainGroup('הכפתורים שלי', state.my.map(function (m) { return { page: 'my', he: m.he, url: m.url }; })));
     }
@@ -278,7 +288,7 @@
   /** The one place that removes the session from this phone: the person's own sign-out, or the service's finding. */
   function forget(text) {
     state.sid = ''; state.me = null;
-    drop(LS.sid); drop(LS.me);
+    drop(LS.sid); drop(LS.me); stale(false);
     renderAll();
     if (SIGNIN) armGoogle();
     $('signMsg').textContent = text || '';
@@ -322,6 +332,9 @@
       armGoogle();
     });
   }
+  /** The service did not answer (or not in full) and the page shows the buttons kept on the phone: said in writing, taken away by the next good answer. */
+  var STALE = 'לא הצלחתי להתחבר כרגע. הכפתורים כאן הם מהפעם הקודמת ואולי חסר כפתור. לבדוק קליטה ולפתוח שוב בעוד דקה.';
+  function stale(on) { if (on) say(STALE); else if ($('msg').textContent === STALE) say(''); }
   function refresh() {
     var asked = state.sid;
     // A phone that holds a session but no stored answer has no buttons to show yet (b1.6): it says what it is doing.
@@ -329,10 +342,11 @@
     return post({ a: 'me', sid: asked }).then(function (ans) {
       if (state.sid !== asked) return;                                 // signed out or signed in again meanwhile: not about us
       var fate = L.sessionFate(ans);
-      if (fate === 'ok') { if (keepAnswer(ans)) { $('signMsg').textContent = ''; renderAll(); } return; }
+      if (fate === 'ok' && keepAnswer(ans)) { $('signMsg').textContent = ''; stale(false); renderAll(); return; }
       if (fate === 'drop') { forget(ans.code === 'not_active' ? SIGN_TEXT.not_active : 'צריך להיכנס שוב.'); return; }
       // anything else (no signal, a slow answer): the phone keeps its session and the buttons it had
       if (!state.me) $('signMsg').textContent = 'לא הצלחתי לבדוק את הכניסה כרגע. לבדוק קליטה ולפתוח שוב.';
+      else stale(true);                                                // the buttons stay, and the page says that they are the kept ones (APP-27)
     });
   }
   function signOut(everywhere) {

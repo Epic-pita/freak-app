@@ -12,13 +12,16 @@
  * the saved copy answers when the network fails or is slow. Nothing but this page's own GET requests is touched.
  */
 const PREFIX = 'freak-app-';
-const VERSION = 'b1-10';
+const VERSION = 'b1-12';
 const CACHE = PREFIX + VERSION;
 const FUSE_MS = 3500;
 const SHELL = [
   './',
   './index.html',
   './privacy.html',
+  './admin.html',
+  './admin.css',
+  './admin.js',
   './app.css',
   './app.js',
   './config.js',

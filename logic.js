@@ -136,6 +136,7 @@
     if (!ans || ans.ok !== true || !ans.me || typeof ans.me !== 'object') return null;
     var out = { name: typeof ans.me.name === 'string' ? cleanName(ans.me.name) : '', manager: ans.me.manager === true, dm: ans.me.dm === true, owner: ans.me.owner === true,
       groups: cleanPicks(catalog, ans.groups) || [], slots: {}, extra: [] };
+    if (ans.me.admin === true) out.admin = true;                 // draws the button of the admin screen, no more
     var slotKind = Object.create(null), taken = Object.create(null);
     eachButton(catalog, function (b) { taken[b.id] = 1; if (b.slot) slotKind[b.id] = b.slot; });
     (Array.isArray(ans.links) ? ans.links : []).slice(0, 20).forEach(function (l) {
@@ -179,8 +180,10 @@
       seen[x.id] = 1;
       extra.push({ id: x.id, he: he, sub: cleanName(x.sub), url: url });
     });
-    return { name: typeof k.name === 'string' ? cleanName(k.name) : '', manager: k.manager === true, dm: k.dm === true, owner: k.owner === true,
+    var kept = { name: typeof k.name === 'string' ? cleanName(k.name) : '', manager: k.manager === true, dm: k.dm === true, owner: k.owner === true,
       groups: cleanPicks(catalog, k.groups) || [], slots: cleanSlots(catalog, k.slots), extra: extra };
+    if (k.admin === true) kept.admin = true;
+    return kept;
   }
 
   /** The usage table as the service sent it: rows checked one by one, newest week first, then the busiest, 300 at most. */
