@@ -19,7 +19,7 @@
   }
   // What the sign-in service answered to this page, in the strip: one picture of the screen then tells what happened. No name, no number, no key.
   var said = 'שירות הכניסה: עוד לא ענה', first = '', f0 = window.fetch;
-  function strip() { if (first) line(first + ' [גרסה 20:41 · ' + said + ']'); }
+  function strip() { if (first) line(first + ' [גרסה 00:51 · ' + said + ']'); }
   if (!/\/schedule\//.test(location.pathname)) window.fetch = function (u, o) {
     var out = f0.apply(this, arguments), isMe = false;
     try { isMe = JSON.parse(o.body).a === 'me'; } catch (e) { /* another request */ }

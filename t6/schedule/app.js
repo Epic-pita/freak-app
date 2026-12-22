@@ -17,7 +17,7 @@
    address, so the Pages CDN cannot serve an old app.js next to a new sw.js (seen 10/10 with p2).
    ================================================================== */
 const API_URL = 'https://script.google.com/macros/s/AKfycbxSvzNcWVR_G-KXavH_IkF3NqBelk5eLdxhqh-G8zppCvX-SRTKvYc8cckwAAVniaV0vw/exec';
-const BUILD = 'p33';
+const BUILD = 'p36';
 
 /* ==================================================================
    The key (personal link)
