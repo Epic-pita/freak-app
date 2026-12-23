@@ -7,6 +7,8 @@
  *   - a page whose address is not public (the D&D apps on Google's address) is a SLOT: the button exists, the address
  *     is pasted once on the phone and stays on that phone only. With the sign-in (part B) those addresses come from
  *     the sign-in service by role, still never from this file.
+ *   - `old: true` (b1.18): the page is inside the app now. The button shows only on a phone that already holds its address; nobody is asked to paste one;
+ *   - `unless: 'dm'` (b1.18): not drawn when that group is shown too, so a person never sees the same button twice;
  *   - a button that belongs to one person (the management's own pages) is not in this file at all (b1.7): it comes
  *     from the sign-in service to that person's signed-in phone, with the label kept in the private sheet.
  * tests/part_a.test.js holds these rules as a contract.
@@ -15,7 +17,7 @@
   'use strict';
 
   var CATALOG = {
-    version: 'b1.17',
+    version: 'b1.18',
     origin: 'https://epic-pita.github.io',
     groups: [
       { id: 'all', he: 'לכל הצוות', fixed: true, buttons: [
@@ -24,13 +26,15 @@
         { id: 'till', he: 'קופת הדוכן', sub: 'מכירות בדוכן ובאירועים', path: '/freak-pos/' },
         { id: 'event', he: 'אירועים', sub: 'מה צריך להכין, ארגזים ומה נשאר לסגור', path: '/freak-pos/event.html' },
         { id: 'requests', he: 'הזמנות לקוחות', sub: 'מוצר שלקוח ביקש שנביא', path: '/freak-pos/requests.html' },
-        { id: 'dnd_staff', he: 'חוגים · צוות החנות', sub: 'תשלומים, שיבוצים ושחקנים', slot: 'gas' }
+        { id: 'dnd_staff', he: 'חוגים · צוות החנות', sub: 'תשלומים, שיבוצים ושחקנים', slot: 'gas', old: true }
       ] },
       { id: 'dm', he: 'מנחים', buttons: [
-        { id: 'dnd_dm', he: 'אפליקציית המנחים', sub: 'נוכחות, שעות והופעות', slot: 'gas' }
+        { id: 'guides_tab', he: 'חוגים', sub: 'הקבוצות, הדיווח והשעות', path: '/freak-schedule/?tab=guides' },
+        { id: 'dnd_dm', he: 'אפליקציית המנחים', sub: 'נוכחות, שעות והופעות', slot: 'gas', old: true }
       ] },
       { id: 'mgr', he: 'מנהלים', buttons: [
         { id: 'manage', he: 'ניהול', sub: 'החודש, מה מתקרב, משימות והצוות של היום', path: '/freak-pos/manage.html' },
+        { id: 'guides_tab_mgr', he: 'חוגים', sub: 'הקבוצות, הדיווח והשעות', path: '/freak-schedule/?tab=guides', unless: 'dm' },
         { id: 'count_report', he: 'דוח הספירה', sub: 'התקדמות ופערים', path: '/freak-pos/count-report.html' },
         { id: 'count_print', he: 'משימות מלאי להדפסה', sub: 'דף להדפסה', path: '/freak-pos/count-tasks-print.html' },
         { id: 'event_report', he: 'סיכום האירוע', sub: 'סיכום, החזרות וביטולים', path: '/freak-pos/report.html' }

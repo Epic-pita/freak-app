@@ -12,7 +12,7 @@
    *  the page in its own window); anywhere else (a local preview) it points at the live origin. */
   function hrefFor(path, host, origin) {
     var p = String(path || '');
-    if (!/^\/(freak-schedule|freak-pos)\/[A-Za-z0-9._\/-]*$/.test(p) || /\.\.|\/\//.test(p)) return '';
+    if (!/^\/(freak-schedule|freak-pos)\/[A-Za-z0-9._\/-]*(\?tab=guides)?$/.test(p) || /\.\.|\/\//.test(p)) return '';
     return host === LIVE_HOST ? path : (origin || 'https://' + LIVE_HOST) + path;
   }
 

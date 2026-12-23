@@ -111,7 +111,10 @@
     var box = el(g.folded ? 'details' : 'section', 'group');
     box.appendChild(el(g.folded ? 'summary' : 'h2', null, g.he));
     var grid = el('div', 'grid' + (g.folded ? ' list' : ''));
-    g.buttons.forEach(function (b) { var n = buttonNode(b); if (n) grid.appendChild(n); });
+    g.buttons.forEach(function (b) {
+      if (b.old && !slotUrlNow(b.id) || b.unless && picksNow().indexOf(b.unless) >= 0) return;
+      var n = buttonNode(b); if (n) grid.appendChild(n);
+    });
     box.appendChild(grid);
     return box;
   }
@@ -173,7 +176,7 @@
     var any = false;
     L.shownGroups(CAT, picksNow()).forEach(function (g) {
       g.buttons.forEach(function (b) {
-        if (!b.slot || (signedIn() && state.me.slots[b.id])) return;   // an address that came with the sign-in needs no pasting
+        if (!b.slot || (signedIn() && state.me.slots[b.id]) || b.old && !state.slots[b.id]) return;   // an address that came with the sign-in needs no pasting
         any = true;
         var row = el('div', 'slot');
         row.appendChild(el('div', 'name', b.he));
@@ -208,7 +211,7 @@
         box.appendChild(row);
       });
     });
-    if (!any) box.appendChild(el('p', 'dim', 'אין כאן כרגע.'));
+    $('slotsBox').hidden = !any;
   }
   function renderMy() {
     var box = $('myList');
