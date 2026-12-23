@@ -15,7 +15,7 @@
   'use strict';
 
   var CATALOG = {
-    version: 'b1.15',
+    version: 'b1.16',
     origin: 'https://epic-pita.github.io',
     groups: [
       { id: 'all', he: 'לכל הצוות', fixed: true, buttons: [
@@ -23,6 +23,7 @@
         { id: 'count', he: 'ספירת מלאי', sub: 'סריקה, ספירה ומשימות מלאי', path: '/freak-pos/count.html' },
         { id: 'till', he: 'קופת הדוכן', sub: 'מכירות בדוכן ובאירועים', path: '/freak-pos/' },
         { id: 'event', he: 'אירועים', sub: 'מה צריך להכין, ארגזים ומה נשאר לסגור', path: '/freak-pos/event.html' },
+        { id: 'requests', he: 'הזמנות לקוחות', sub: 'מוצר שלקוח ביקש שנביא', path: '/freak-pos/requests.html' },
         { id: 'dnd_staff', he: 'חוגים · צוות החנות', sub: 'תשלומים, שיבוצים ושחקנים', slot: 'gas' }
       ] },
       { id: 'dm', he: 'מנחים', buttons: [
@@ -47,7 +48,9 @@
         { id: 'g_count', he: 'מדריך הספירה', path: '/freak-pos/count-guide.html' },
         { id: 'g_count_q', he: 'הספירה בקצרה', path: '/freak-pos/count-quickstart.html' },
         { id: 'g_event', he: 'מדריך כרטיס האירוע', path: '/freak-pos/event-guide.html' },
-        { id: 'g_event_q', he: 'כרטיס האירוע בקצרה', path: '/freak-pos/event-quickstart.html' }
+        { id: 'g_event_q', he: 'כרטיס האירוע בקצרה', path: '/freak-pos/event-quickstart.html' },
+        { id: 'g_requests', he: 'מדריך הזמנות לקוחות', path: '/freak-pos/requests-guide.html' },
+        { id: 'g_requests_q', he: 'הזמנות לקוחות בקצרה', path: '/freak-pos/requests-quickstart.html' }
       ] }
     ],
     // What a pasted slot address must look like. Anything else is refused on save and again on every render.
