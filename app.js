@@ -226,7 +226,7 @@
       box.appendChild(row);
     });
   }
-  var WHY = { name: 'צריך שם לכפתור.', url: 'צריך קישור מלא שמתחיל ב-https.', full: 'יש כבר ' + L.MAX_MY + ' כפתורים. להסיר אחד קודם.', dup: 'הקישור הזה כבר קיים.' };
+  var WHY = { name: 'צריך שם לכפתור.', url: 'צריך קישור מלא שמתחיל ב-https.', dup: 'הקישור הזה כבר קיים.' };
   function addMy() {
     var r = L.addMy(state.my, $('myName').value, $('myUrl').value);
     if (!r.ok) { $('myMsg').textContent = pick(WHY, r.why, 'לא נשמר.'); return; }
