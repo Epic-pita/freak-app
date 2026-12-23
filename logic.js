@@ -6,7 +6,7 @@
   'use strict';
 
   var LIVE_HOST = 'epic-pita.github.io';
-  var MAX_MY = 12, MAX_NAME = 24, MAX_URL = 600;
+  var MAX_NAME = 24, MAX_URL = 600;
 
   /** A catalog path → the address to open. On the live origin it stays a same-origin path (so the installed app keeps
    *  the page in its own window); anywhere else (a local preview) it points at the live origin. */
@@ -42,7 +42,7 @@
   function cleanMy(list) {
     var out = [], seen = {};
     if (!Array.isArray(list)) return out;
-    for (var i = 0; i < list.length && out.length < MAX_MY; i++) {
+    for (var i = 0; i < list.length; i++) {
       var it = list[i] || {};
       var he = cleanName(it.he), url = cleanUrl(it.url);
       if (!he || !url || seen[url]) continue;
@@ -96,7 +96,6 @@
     var n = cleanName(he), u = cleanUrl(url);
     if (!n) return { ok: false, why: 'name', list: cur };
     if (!u) return { ok: false, why: 'url', list: cur };
-    if (cur.length >= MAX_MY) return { ok: false, why: 'full', list: cur };
     if (cur.some(function (x) { return x.url === u; })) return { ok: false, why: 'dup', list: cur };
     return { ok: true, list: cur.concat([{ he: n, url: u }]) };
   }
@@ -139,7 +138,7 @@
     if (ans.me.admin === true) out.admin = true;                 // draws the button of the admin screen, no more
     var slotKind = Object.create(null), taken = Object.create(null);
     eachButton(catalog, function (b) { taken[b.id] = 1; if (b.slot) slotKind[b.id] = b.slot; });
-    (Array.isArray(ans.links) ? ans.links : []).slice(0, 20).forEach(function (l) {
+    (Array.isArray(ans.links) ? ans.links : []).forEach(function (l) {
       if (!l || typeof l.id !== 'string' || !/^[a-z0-9_]{1,24}$/.test(l.id)) return;
       if (slotKind[l.id]) {
         var su = slotUrl(catalog.slotKinds, slotKind[l.id], l.url);
@@ -173,7 +172,7 @@
     if (!k || typeof k !== 'object' || Array.isArray(k)) return null;
     var extra = [], seen = Object.create(null);
     eachButton(catalog, function (b) { seen[b.id] = 1; });
-    (Array.isArray(k.extra) ? k.extra : []).slice(0, 20).forEach(function (x) {
+    (Array.isArray(k.extra) ? k.extra : []).forEach(function (x) {
       if (!x || typeof x.id !== 'string' || !/^[a-z0-9_]{1,24}$/.test(x.id) || seen[x.id]) return;
       var he = cleanName(x.he), url = cleanUrl(x.url);
       if (!he || !url) return;
@@ -186,7 +185,7 @@
     return kept;
   }
 
-  /** The usage table as the service sent it: rows checked one by one, newest week first, then the busiest, 300 at most. */
+  /** The usage table as the service sent it: rows checked one by one, newest week first, then the busiest. */
   function cleanUsage(rows) {
     if (!Array.isArray(rows)) return null;
     var out = [];
@@ -198,11 +197,11 @@
       out.push({ week: r.week, page: r.page, role: typeof r.role === 'string' ? r.role : '', count: Math.floor(n) });
     });
     out.sort(function (a, b) { return a.week === b.week ? b.count - a.count : (a.week < b.week ? 1 : -1); });
-    return out.slice(0, 300);
+    return out;
   }
 
   var API = {
-    LIVE_HOST: LIVE_HOST, MAX_MY: MAX_MY, MAX_NAME: MAX_NAME,
+    LIVE_HOST: LIVE_HOST, MAX_NAME: MAX_NAME,
     hrefFor: hrefFor, cleanName: cleanName, cleanUrl: cleanUrl, slotUrl: slotUrl,
     cleanMy: cleanMy, cleanSlots: cleanSlots, cleanPicks: cleanPicks,
     shownGroups: shownGroups, optionalGroups: optionalGroups, firstPicks: firstPicks, addMy: addMy, eachButton: eachButton,

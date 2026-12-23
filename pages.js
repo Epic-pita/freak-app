@@ -15,7 +15,7 @@
   'use strict';
 
   var CATALOG = {
-    version: 'b1.16',
+    version: 'b1.17',
     origin: 'https://epic-pita.github.io',
     groups: [
       { id: 'all', he: 'לכל הצוות', fixed: true, buttons: [
