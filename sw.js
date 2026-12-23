@@ -12,7 +12,7 @@
  * the saved copy answers when the network fails or is slow. Nothing but this page's own GET requests is touched.
  */
 const PREFIX = 'freak-app-';
-const VERSION = 'b1-13';
+const VERSION = 'b1-15';
 const CACHE = PREFIX + VERSION;
 const FUSE_MS = 3500;
 const SHELL = [
@@ -27,6 +27,17 @@ const SHELL = [
   './config.js',
   './logic.js',
   './pages.js',
+  './help.js',
+  './quickstart.html',
+  './guide.html',
+  './guide.css',
+  './guide-signin.jpg',
+  './guide-proof.jpg',
+  './guide-worker.jpg',
+  './guide-manager.jpg',
+  './guide-setup.jpg',
+  './guide-norow.jpg',
+  './guide-help.jpg',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png'

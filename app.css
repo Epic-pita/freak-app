@@ -90,3 +90,20 @@ a{color:var(--teal-hi)}
 table.usage{width:100%; border-collapse:collapse; font-size:13.5px; margin-top:8px}
 table.usage th, table.usage td{text-align:right; padding:6px 4px; border-top:1px solid var(--line)}
 table.usage th{color:var(--dim); font-weight:400; border-top:none}
+
+/* the "?" and its overlay (SCR-26, help.js) */
+#helpBtn{min-width:44px; font-weight:700; font-size:18px; padding:0 12px}
+.qsmall{min-height:44px; min-width:44px; padding:0 8px; margin-inline-start:8px; border-radius:50%; font-weight:700; font-size:15px; vertical-align:middle}
+.help{position:fixed; inset:0; z-index:20; background:var(--bg); overflow-y:auto; -webkit-overflow-scrolling:touch;
+  padding:env(safe-area-inset-top) 0 calc(20px + env(safe-area-inset-bottom))}
+.helphead{position:sticky; top:0; display:flex; align-items:center; gap:10px; background:var(--surface); border-bottom:1px solid var(--line);
+  padding:10px 12px}
+.helphead h2{flex:1; margin:0; font-size:18px; color:var(--teal-hi)}
+.helpbody{max-width:640px; margin:0 auto; padding:0 12px; font-size:16px; line-height:1.55}
+.helppart{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin:12px 0; scroll-margin-top:70px}
+.helppart h3{margin:0 0 6px; font-size:17px; color:var(--teal-hi)}
+.helppart ol{margin:0; padding-inline-start:22px}
+.helppart li{margin:7px 0}
+.helpmore{text-align:center; margin:16px 0}
+.helpmore a{display:inline-flex; align-items:center; min-height:44px; padding:0 8px; font-size:16px}
+body.helpopen{overflow:hidden}
