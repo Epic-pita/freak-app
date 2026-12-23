@@ -11,10 +11,10 @@
   <script src="../try.js"></script>
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./guides.css?v=p37">
-  <link rel="stylesheet" href="./groups.css?v=p37">
-  <link rel="stylesheet" href="./help.css?v=p37">
-  <link rel="stylesheet" href="./mymonth.css?v=p37">
+  <link rel="stylesheet" href="./guides.css?v=p37b">
+  <link rel="stylesheet" href="./groups.css?v=p37b">
+  <link rel="stylesheet" href="./help.css?v=p37b">
+  <link rel="stylesheet" href="./mymonth.css?v=p37b">
   <style>
     :root {
       --bg: #090d16;
@@ -935,6 +935,7 @@
         <!-- 16/10: the strip (week, who submitted, ONE next step), the week table, then everything else folded -->
         <div id="mgrFresh" style="display:none;"></div>
         <div id="mgrStrip"></div>
+        <div id="mgrFixLead"></div>
         <div id="mgrAssign"></div>
         <details class="mgr-fold"><summary>📬 הגשות</summary><div id="mgrSubmit"></div></details>
         <details class="mgr-fold" id="mgrDetBuild"><summary>🔨 בנייה</summary><div id="mgrBuild"></div><div id="mgrStatus"></div></details>
@@ -990,12 +991,12 @@
     </nav>
   </section>
 
-  <script src="./app.js?v=p37"></script>
-  <script src="./tasks.js?v=p37"></script>
-  <script src="./guides.js?v=p37"></script>
-  <script src="./groups.js?v=p37"></script>
-  <script src="./mymonth.js?v=p37"></script>
-  <script src="./help.js?v=p37"></script>
+  <script src="./app.js?v=p37b"></script>
+  <script src="./tasks.js?v=p37b"></script>
+  <script src="./guides.js?v=p37b"></script>
+  <script src="./groups.js?v=p37b"></script>
+  <script src="./mymonth.js?v=p37b"></script>
+  <script src="./help.js?v=p37b"></script>
   <script>
     // Service worker: the shell is cached so the portal opens with no signal; index.html itself
     // is network-first (see sw.js). Registration failure is silent — the page works without it.
