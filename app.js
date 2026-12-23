@@ -211,7 +211,8 @@
         box.appendChild(row);
       });
     });
-    $('slotsBox').hidden = !any;
+    var whole = $('slotsBox');   // not there while the page itself is still the version before
+    if (whole) whole.hidden = !any;
   }
   function renderMy() {
     var box = $('myList');
