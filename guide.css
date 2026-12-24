@@ -1,5 +1,5 @@
 /* The guide pages of FREAK צוות (quickstart.html, guide.html): the look of the till's and the count's guides (G_LOOK). */
-:root{ --bg:#0f1a20; --surface:#16262e; --surface2:#1d323c; --line:#2a4450; --teal:#3d7a94; --teal-hi:#5aa3c2; --amber-hi:#ffd479; --ink:#e8eef1; --dim:#8fa6b0 }
+:root{ --bg:#090d16; --surface:#151d30; --surface2:#1f2c48; --line:#23304c; --teal:#4f46e5; --teal-hi:#38bdf8; --amber-hi:#fbbf24; --ink:#f8fafc; --dim:#94a3b8 }
 *{box-sizing:border-box}
 body{margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,'Segoe UI',Roboto,'Heebo',Arial,sans-serif; font-size:18px; line-height:1.55; overflow-wrap:break-word}
 .addr{white-space:nowrap; direction:ltr; unicode-bidi:isolate}
@@ -13,22 +13,22 @@ main{max-width:760px; margin:0 auto; padding:14px 16px 60px}
 main.one{max-width:640px; padding-top:8px}
 h1{color:var(--teal-hi); font-size:24px; margin:0 0 4px}
 .sub{color:var(--dim); font-size:14px; margin-bottom:14px}
-nav{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:10px 14px; margin-bottom:14px; font-size:15px}
+nav{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:15px}
 nav a{display:inline-flex; align-items:center; min-height:44px; text-decoration:none; margin-inline-end:14px}
-section{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-bottom:14px; scroll-margin-top:70px}
+section{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; scroll-margin-top:70px}
 h2{font-size:19px; color:var(--teal-hi); margin:0 0 10px; display:flex; align-items:center; gap:10px}
 h2 .n{background:var(--teal); color:#fff; border-radius:50%; width:30px; height:30px; display:inline-flex; align-items:center; justify-content:center; font-size:16px; flex:none}
 h3{font-size:17px; margin:14px 0 4px}
 ol,ul{padding-inline-start:24px; margin:8px 0}
 li{margin:7px 0}
 figure{margin:10px 0 14px; text-align:center}
-figure img{max-width:100%; width:330px; height:auto; border:1px solid var(--line); border-radius:14px; background:#000}
+figure img{max-width:100%; width:330px; height:auto; border:1px solid var(--line); border-radius:10px; background:#000}
 figcaption{font-size:14px; color:var(--dim); margin-top:6px}
 b.mark{background:#dc2626; color:#fff; border-radius:50%; display:inline-block; width:24px; height:24px; text-align:center; line-height:24px; font-size:14px; margin-inline-end:4px}
 kbd{background:var(--surface2); border:1px solid var(--line); border-radius:6px; padding:0 6px; font-family:inherit; font-size:16px}
 .tip{background:#10303a; color:#9fd8ea; border-radius:10px; padding:10px 12px; font-size:16px; margin-top:8px}
 .warn{background:#3a2c10; color:var(--amber-hi); border-radius:10px; padding:10px 12px; font-size:16px; margin-top:8px}
-.good{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:12px 16px; margin-top:16px}
+.good{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:12px 16px; margin-top:16px}
 .good h2{font-size:18px; color:var(--amber-hi); margin:0 0 6px}
 .good ul{margin:0}
 .foot{color:var(--dim); font-size:15px; margin-top:16px}
@@ -38,3 +38,5 @@ th{color:var(--dim); font-weight:400; border-top:none}
 .tbl{overflow-x:auto}
 @media print{ body{background:#fff; color:#000; font-size:14px} header{position:static} section,nav,header,.good{border-color:#ccc; background:#fff}
   h1,h2,header h1,a{color:#1a4f66} .tip,.warn,kbd{background:#f3f3f3; color:#000} .good h2{color:#7a4f00} .back{display:none} }
+/* a computer: everything from the same right line as in the app */
+@media (min-width:1000px){ header,main,.wrap{padding-inline:24px} main,.wrap,header>*{max-width:808px; margin-inline:0 auto} body{font-size:16px} }
