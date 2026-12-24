@@ -305,6 +305,31 @@
     clear($('gbtn'));
     google.accounts.id.renderButton($('gbtn'), { type: 'standard', theme: 'filled_blue', size: 'large', text: 'signin_with', shape: 'pill', locale: 'he', width: 280 });
   }
+  /* The way in without a separate window (b1.19, 24/12/2026). On some phones Google's window opens white and never comes back to the page. Here the page
+   * itself goes to Google and returns with the same signed token after the "#", with the same one-time nonce; the service checks it as always.
+   * It needs this page's address in the Google client's list of return addresses: CFG.redirect in config.js is turned on only after it was added there. */
+  var AWAY = 'freak_app_away';
+  function goAway() {
+    var n = newNonce(), st = newNonce();
+    if (!write(AWAY, { n: n, st: st, at: Date.now() })) return;
+    location.assign('https://accounts.google.com/o/oauth2/v2/auth?response_type=id_token&scope=' + encodeURIComponent('openid email') + '&prompt=select_account&hl=he&client_id=' +
+      encodeURIComponent(CFG.clientId) + '&redirect_uri=' + encodeURIComponent(CFG.redirect) + '&nonce=' + n + '&state=' + st);
+  }
+  /** Back from Google: the token is taken off the address before anything else, and used only when this phone asked for it in the last ten minutes. */
+  function comeBack() {
+    var h = String(location.hash || '').slice(1);
+    if (!/(^|&)(id_token|error)=/.test(h)) return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; }
+    var q = new URLSearchParams(h), was = read(AWAY);
+    drop(AWAY);
+    if (signedIn()) return;
+    if (!was || q.get('state') !== was.st || !(Date.now() - was.at < 600000) || !q.get('id_token')) {
+      $('signMsg').textContent = q.get('error') === 'access_denied' ? 'הכניסה בוטלה.' : SIGN_TEXT.retry;
+      return;
+    }
+    issued = issued.concat(was.n).slice(-4);
+    onCredential({ credential: q.get('id_token') });
+  }
   function onCredential(resp) {
     if (busy || !resp || typeof resp.credential !== 'string') return;
     busy = true;
@@ -417,6 +442,8 @@
     s.onload = function () { if (!signedIn()) armGoogle(); };
     s.onerror = function () { if (!signedIn()) $('signMsg').textContent = 'הכפתור של גוגל לא נטען. לבדוק קליטה ולפתוח שוב.'; };
     document.head.appendChild(s);
+    if (CFG.redirect) { $('noWin').classList.remove('hide'); $('noWinBtn').addEventListener('click', goAway); }
+    comeBack();
     // A stored session is never dropped here, even when the stored answer is missing or old: the service decides.
     if (state.sid) refresh();
     window.addEventListener('online', again);
