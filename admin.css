@@ -11,7 +11,10 @@ a{color:var(--hi)}
 
 #top{position:sticky;top:0;z-index:5;background:var(--bar);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
 #top>div{display:flex;align-items:center;gap:10px;min-height:64px;padding:8px 16px}
-h1{font-size:18px;font-weight:900;color:#a5b4fc;flex:1}
+#brand{font-size:18px;font-weight:900;color:#a5b4fc;flex:1}
+#ttl{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-top:12px}
+h1{font-size:18px;font-weight:700}
+button.word{background:none;border-color:transparent;padding:0;color:var(--hi);font-weight:400}
 #back{display:inline-flex;align-items:center;min-height:44px;padding:0 6px}
 main{max-width:1760px;margin:0 auto;padding:0 16px}
 #testnote{margin:12px 0 0;padding:8px 12px;border:1px dashed var(--dim);border-radius:10px;font-size:14px}
@@ -67,3 +70,5 @@ h2{font-size:16px;font-weight:700;color:#a5b4fc;margin:26px 0 6px}
   h2{margin-top:18px}
   .row:hover{border-color:#6366f1}
 }
+@media (min-width:880px){ h1{font-size:20px} #ttl{margin-top:16px} }
+#none{margin-top:8px}

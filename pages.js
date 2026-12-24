@@ -41,7 +41,7 @@
       ] },
       { id: 'owner', he: 'ניהול העסק', buttons: [
         { id: 'home', he: 'מסך הבית', sub: 'כל החנות בדף אחד', path: '/freak-pos/home.html' },
-        { id: 'suppliers', he: 'משימות הספקים', sub: 'מה להזמין ומה בדרך', path: '/freak-pos/tasks.html' },
+        { id: 'suppliers', he: 'משימות ספקים', sub: 'מה להזמין ומה בדרך', path: '/freak-pos/tasks.html' },
         { id: 'order', he: 'הזמנה מספק', sub: 'דף ההזמנה', path: '/freak-pos/order.html' }
       ] },
       { id: 'guides', he: 'מדריכים', fixed: true, folded: true, buttons: [

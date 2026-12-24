@@ -117,10 +117,12 @@ h2 > .qsmall{margin-inline-start:auto}
 body.helpopen{overflow:hidden}
 
 /* a computer (APP-67): the buttons four in a row between the same two edge lines; what is read or filled in stays at a width that is easy to read */
-@media (min-width:1000px){
+@media (min-width:880px){
   #topline{padding:10px 24px}
   .wrap{padding:0 24px}
-  #groups .grid{grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px}
+  #groups .grid{grid-template-columns:repeat(5, minmax(0, 1fr)); gap:12px}   /* one width for the buttons of every group */
+  #foot{text-align:start}
+  #foot a{padding-inline:0}
   #groups .grid.list{grid-template-columns:repeat(4, minmax(0, 1fr))}
   .btn{min-height:88px; padding:14px 16px}
   .btn:hover{border-color:#6366f1}
@@ -131,3 +133,6 @@ body.helpopen{overflow:hidden}
   .rowbtns button{flex:none}
   .doc{max-width:760px; margin-inline:0 auto}
 }
+@media (min-width:880px) and (max-width:1199.9px){ #groups .grid{grid-template-columns:repeat(3, minmax(0, 1fr))} }
+/* a last button alone takes the whole row on a phone */
+@media (max-width:879.9px){ .grid:not(.list)>:last-child:nth-child(odd){grid-column:1 / -1} }
