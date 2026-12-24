@@ -265,7 +265,7 @@
     not_active: 'הכניסה סגורה כרגע. לפנות למנהל.',
     ambiguous: 'המייל הזה מופיע אצל יותר מעובד אחד. לפנות למנהל.',
     bound_other: 'לעובד הזה כבר מחובר חשבון גוגל אחר. לפנות למנהל.',
-    second_proof: 'בפעם הראשונה צריך אישור נוסף: להדביק למטה את הקישור האישי של הסידור, ואז ללחוץ שוב על הכניסה.',
+    second_proof: 'צריך עוד אישור אחד, בשדה שלמעלה.',
     retry: 'לא הצלחתי להתחבר כרגע. לנסות שוב בעוד רגע.'
   };
   // The test copy's own words for a missing row. Kept out of SIGN_TEXT on purpose: that table is indexed by the code the
