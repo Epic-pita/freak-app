@@ -442,6 +442,8 @@
     s.onload = function () { if (!signedIn()) armGoogle(); };
     s.onerror = function () { if (!signedIn()) $('signMsg').textContent = 'הכפתור של גוגל לא נטען. לבדוק קליטה ולפתוח שוב.'; };
     document.head.appendChild(s);
+    // a link that opened inside another app of an iPhone (its small browser has no "Safari/" in its name): Google does not sign anybody in there, so the way out is said
+    if (/iPhone|iPad|iPod/.test(navigator.userAgent) && !/Safari\//.test(navigator.userAgent) && !standalone) show('inApp', true);
     if (CFG.redirect) { $('noWin').classList.remove('hide'); $('noWinBtn').addEventListener('click', goAway); }
     comeBack();
     // A stored session is never dropped here, even when the stored answer is missing or old: the service decides.
