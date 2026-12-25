@@ -181,7 +181,7 @@
         var row = el('div', 'slot');
         row.appendChild(el('div', 'name', b.he));
         var saved = !!state.slots[b.id];
-        row.appendChild(el('div', 'state' + (saved ? ' on' : ''), saved ? 'יש קישור שמור בטלפון הזה' : 'עוד אין קישור'));
+        row.appendChild(el('div', 'state' + (saved ? ' on' : ''), saved ? 'יש קישור שמור במכשיר הזה' : 'עוד אין קישור'));
         var lab = el('label', null, CAT.slotKinds[b.slot].hint);
         lab.htmlFor = 'slot_' + b.id;
         var inp = el('input');
@@ -394,7 +394,7 @@
       if (ans && ans.ok === true) { $('outMsg').textContent = ''; forget('היציאה בוצעה בכל המכשירים.'); openSetup(false); }
       else if (L.sessionFate(ans) === 'drop') {
         // this phone's own session was already closed: nothing was closed elsewhere, and the page must not say it was
-        $('outMsg').textContent = ''; forget('הכניסה בטלפון הזה כבר נסגרה. כדי לסגור את שאר המכשירים צריך להיכנס שוב ואז לצאת מכולם.'); openSetup(false);
+        $('outMsg').textContent = ''; forget('הכניסה במכשיר הזה כבר נסגרה. כדי לסגור את שאר המכשירים צריך להיכנס שוב ואז לצאת מכולם.'); openSetup(false);
       } else $('outMsg').textContent = 'לא הצלחתי לסגור בשאר המכשירים. לנסות שוב.';
     });
   }

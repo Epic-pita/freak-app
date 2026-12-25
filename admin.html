@@ -6,7 +6,7 @@
 <!-- The admin screen (b1.11). It loads only its own files and talks only to the sign-in service. The service decides who may read or change
      anything here; this file is public and holds no name and no list. tests/part_d_admin.test.js holds this exact policy as a contract. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
-<meta name="theme-color" content="#16262e">
+<meta name="theme-color" content="#0f172a">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="./manifest.webmanifest">
@@ -17,13 +17,17 @@
 </head>
 <body>
 <header id="top"><div>
-  <span id="brand">FREAK צוות</span>
-  <a id="back" href="./index.html">לאפליקציה</a>
+  <span id="brand">FREAK TLV</span>
+  <a id="back" href="./index.html">ל-FREAK צוות</a>
+  <button type="button" class="hq bar" data-help="start" aria-label="עזרה: איך עובד המסך" aria-haspopup="dialog">?</button>
 </div></header>
 <main>
-  <div id="ttl"><h1>הרשאות</h1><button id="refresh" type="button" class="word">↻ רענון</button></div>
+  <div id="ttl"><h1>הרשאות</h1><button id="refresh" type="button" class="word">↻ רענון</button><button type="button" class="hq" data-help="start" aria-label="עזרה: הרשאות" aria-haspopup="dialog">?</button></div>
   <p id="testnote" class="hide">עותק בדיקה: האנשים כאן מומצאים.</p>
-  <p id="state" role="status">טוען…</p>
+  <div id="stateBox">
+    <p id="state" role="status">טוען…</p>
+    <a id="way" class="hide" href="./index.html">ל-FREAK צוות</a>
+  </div>
   <div id="screen" class="hide">
     <section id="peopleBox">
       <label for="q">חיפוש לפי שם</label>
@@ -35,12 +39,40 @@
       <p class="dim">הסידור, השעון ומשימות הצוות פתוחים לכל עובד פעיל. מי שעוזב: משנים את הסטטוס ברשימת העובדים ואז פותחים את המסך הזה פעם אחת. האפליקציה, הסידור ועריכת הגיליונות נסגרים. קוד אישי ישן והקוד המשותף של המנחים לא נסגרים מכאן. גישה שניתנה ביד בדרייב לא נסגרת מכאן.</p>
     </section>
     <section id="logBox">
-      <h2>שינויים אחרונים</h2>
+      <h2>שינויים אחרונים<button type="button" class="hq" data-help="log" aria-label="עזרה: שינויים אחרונים" aria-haspopup="dialog">?</button></h2>
       <div id="log"></div>
     </section>
   </div>
 </main>
 <div id="msg" role="status" class="hide"></div>
+<div id="help" class="help hide" role="dialog" aria-modal="true" aria-labelledby="helpTitle"><div class="helpbox">
+  <div class="helphead"><h2 id="helpTitle">איך עובד מסך ההרשאות</h2><button type="button" id="helpClose">לסגור</button></div>
+  <div class="helpbody">
+    <section id="help_start" class="helppart"><h3>מה רואים כאן</h3><ol>
+      <li>שורה לכל עובד פעיל ברשימת העובדים. ליד השם כתוב מה פתוח אצלו. "צוות" אומר שאין אצלו שום הרשאה נוספת.</li>
+      <li>הסידור, השעון ומשימות הצוות פתוחים לכל עובד פעיל. אין להם מתג.</li>
+      <li>מחפשים לפי שם בשדה שמעל הרשימה.</li>
+    </ol></section>
+    <section id="help_switch" class="helppart"><h3>לפתוח או לסגור</h3><ol>
+      <li>לוחצים על השורה של העובד ואז על המתג.</li>
+      <li>במסכים של הבעלים ובשינוי ההרשאות המסך שואל פעם נוספת. לוחצים "לפתוח" או "לסגור", או "לא" כדי לוותר.</li>
+      <li>למעלה מופיעה ההודעה "נשמר" ומה העובד יראה. המתג זז רק אחרי שהשינוי נשמר.</li>
+      <li>את שינוי ההרשאות של עצמכם אי אפשר לסגור. רק מנהל הרשאות אחר יכול.</li>
+    </ol></section>
+    <section id="help_gone" class="helppart"><h3>מי שעוזב</h3><ol>
+      <li>משנים את הסטטוס ברשימת העובדים ואז פותחים את המסך הזה פעם אחת. האפליקציה, הסידור ועריכת הגיליונות נסגרים.</li>
+      <li>קוד אישי ישן, הקוד המשותף של המנחים וגישה שניתנה ביד בדרייב לא נסגרים מכאן.</li>
+    </ol></section>
+    <section id="help_log" class="helppart"><h3>שינויים אחרונים</h3><ol>
+      <li>כל שינוי עם השם, השעה ומי שינה.</li>
+      <li>"להחזיר" מבטל את השינוי האחרון של אותו מתג.</li>
+    </ol></section>
+    <section id="help_net" class="helppart"><h3>כשלא נשמר</h3><ol>
+      <li>כתוב "לא נשמר": לוחצים שוב על המתג.</li>
+      <li>כתוב "לא ידוע אם השינוי נשמר": לוחצים "רענון" כשיש קליטה. עד אז המתגים סגורים ללחיצה.</li>
+    </ol></section>
+  </div>
+</div></div>
 <script src="./config.js"></script>
 <script src="./logic.js"></script>
 <script src="./admin.js"></script>

@@ -17,7 +17,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Heebo',Aria
 
 #top{position:sticky; top:0; z-index:5; background:var(--bar); border-bottom:1px solid var(--line);
   padding-top:env(safe-area-inset-top)}
-#topline{display:flex; align-items:center; gap:8px; min-height:64px; padding:10px 16px}
+#topline{display:flex; align-items:center; gap:8px; min-height:71px; padding:10px 16px}
 #title{font-weight:900; font-size:18px; letter-spacing:.5px; color:var(--title); margin-inline-end:auto; white-space:nowrap}
 
 button, .btn{font-family:inherit}
@@ -102,25 +102,32 @@ table.usage th{color:var(--dim); font-weight:400; border-top:none}
 .qsmall::after{content:""; position:absolute; inset:-6px; border-radius:50%}
 .box h2:has(> .qsmall), .group > h2:has(> .qsmall){display:flex; align-items:center}
 h2 > .qsmall{margin-inline-start:auto}
-.help{position:fixed; inset:0; z-index:20; background:var(--bg); overflow-y:auto; -webkit-overflow-scrolling:touch;
-  padding:env(safe-area-inset-top) 0 calc(20px + env(safe-area-inset-bottom))}
-.helphead{position:sticky; top:0; display:flex; align-items:center; gap:10px; background:var(--surface); border-bottom:1px solid var(--line);
-  padding:10px 12px}
-.helphead h2{flex:1; margin:0; font-size:18px; color:var(--teal-hi)}
-.helpbody{max-width:640px; margin:0 auto; padding:0 12px; font-size:16px; line-height:1.55}
-.helppart{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin:12px 0; scroll-margin-top:70px}
-.helppart h3{margin:0 0 6px; font-size:17px; color:var(--teal-hi)}
-.helppart ol{margin:0; padding-inline-start:22px}
-.helppart li{margin:7px 0}
-.helpmore{text-align:center; margin:16px 0}
-.helpmore a{display:inline-flex; align-items:center; min-height:44px; padding:0 8px; font-size:16px}
+/* the pop-up is the one of the shop's other screens (help.css there): in the middle on a computer, at the foot on a phone */
+.help{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;background:#000b}
+.helpbox{box-sizing:border-box;width:100%;max-width:560px;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:16px 16px 0 0;background:var(--surface);font-size:15.5px;line-height:1.55}
+.helphead{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:12px;margin:0 18px 6px;padding:10px 0;border-bottom:1px solid var(--line);background:var(--surface)}
+.helphead h2{flex:1;margin:0;font-size:18px;font-weight:700;color:var(--ink)}
+.helphead button{min-width:72px;padding:8px 16px;border:1px solid #334366;background:#1f2c48;color:var(--ink);font-size:14.5px;font-weight:600}
+.helpbody{padding:0 18px calc(18px + env(safe-area-inset-bottom))}
+.helpmore{display:flex;flex-wrap:wrap;gap:4px 18px;margin:4px 0 8px}
+.helpmore a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+.helppart{padding:10px 0 4px;border-top:1px solid var(--line);scroll-margin-top:66px}
+.helpbody>.helppart:first-child{border-top:0}
+.helppart h3{margin:0 0 4px;font-size:16px;font-weight:700;color:#a5b4fc}
+.helppart ol{margin:4px 0 6px;padding-inline-start:24px}
+.helppart li{margin:5px 0}
 body.helpopen{overflow:hidden}
+@media (min-width:880px){.help{align-items:center}.helpbox{border-radius:16px;max-height:calc(100dvh - 48px)}}
 
 /* a computer (APP-67): the buttons four in a row between the same two edge lines; what is read or filled in stays at a width that is easy to read */
 @media (min-width:880px){
-  #topline{padding:10px 24px}
+  #topline{min-height:63px; padding:9px 24px}
   .wrap{padding:0 24px}
-  #groups .grid{grid-template-columns:repeat(5, minmax(0, 1fr)); gap:12px}   /* one width for the buttons of every group */
+  #groups{--cols:5; display:grid; grid-template-columns:repeat(var(--cols), minmax(0, 1fr)); gap:20px 12px; margin-top:20px}   /* one width for the buttons of every group */
+  #groups .group{grid-column:1 / -1; margin:0}
+  #groups .grid{grid-template-columns:repeat(var(--cols), minmax(0, 1fr)); gap:12px}
+  #groups section.group:has(> .grid > :only-child){grid-column:auto}   /* groups of one button that follow each other share a row */
+  #groups section.group > .grid:has(> :only-child){grid-template-columns:minmax(0, 1fr)}
   #foot{text-align:start}
   #foot a{padding-inline:0}
   #groups .grid.list{grid-template-columns:repeat(4, minmax(0, 1fr))}
@@ -133,6 +140,6 @@ body.helpopen{overflow:hidden}
   .rowbtns button{flex:none}
   .doc{max-width:760px; margin-inline:0 auto}
 }
-@media (min-width:880px) and (max-width:1199.9px){ #groups .grid{grid-template-columns:repeat(3, minmax(0, 1fr))} }
+@media (min-width:880px) and (max-width:1199.9px){ #groups{--cols:3} }
 /* a last button alone takes the whole row on a phone */
 @media (max-width:879.9px){ .grid:not(.list)>:last-child:nth-child(odd){grid-column:1 / -1} }

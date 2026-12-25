@@ -97,7 +97,7 @@
 
   /** Nothing of the shop stays on the screen. */
   function shut(text) {
-    data = null; ask = null; show('screen', false); $('state').textContent = text; say('');
+    data = null; ask = null; show('screen', false); $('state').textContent = text; show('way', true); say('');
     clear($('people')); clear($('log'));
   }
   /** true = the answer was drawn. */
@@ -110,18 +110,18 @@
       var fresh = d.people.filter(function (p) { return order.indexOf(p.emp) < 0; });
       fresh.sort(function (a, b) { return rank(a) - rank(b) || a.name.localeCompare(b.name, 'he') || (a.emp < b.emp ? -1 : 1); });
       order = order.concat(fresh.map(function (p) { return p.emp; }));
-      $('state').textContent = ''; show('screen', true); draw();
+      $('state').textContent = ''; show('way', false); show('screen', true); draw();
       return true;
     }
     var code = ans && ans.code;
-    if (L.sessionFate(ans) === 'drop') shut(code === 'not_active' ? 'הכניסה סגורה כרגע.' : 'צריך להיכנס שוב באפליקציה ואז לחזור לכאן.');
+    if (L.sessionFate(ans) === 'drop') shut(code === 'not_active' ? 'הכניסה סגורה כרגע.' : 'צריך להיכנס שוב דרך FREAK צוות ואז לחזור לכאן.');
     else if (code === 'not_allowed') shut('המסך הזה פתוח רק למי שמנהל את ההרשאות.');
     return false;
   }
   function load() {
     if (busy) return Promise.resolve();
     var s = sid();
-    if (!CFG.api || !s) { shut('קודם נכנסים באפליקציה ואז חוזרים לכאן.'); return Promise.resolve(); }
+    if (!CFG.api || !s) { shut('למסך ההרשאות נכנסים פעם אחת דרך FREAK צוות עם חשבון הגוגל ואז חוזרים לכאן.'); return Promise.resolve(); }
     busy = 'load'; $('refresh').disabled = true;
     if (!data) $('state').textContent = 'טוען…'; else draw();
     return post({ a: 'perms', sid: s }, 40000).then(function (ans) {
@@ -317,6 +317,20 @@
       box.appendChild(n);
     });
   }
+
+  // ---------- the "?" ----------
+  var from = null;
+  function helpShow(on, part) {
+    show('help', on); document.body.classList.toggle('helpopen', on);
+    if (!on) { if (from) from.focus({ preventScroll: true }); from = null; return; }
+    $('help_' + part).scrollIntoView({ block: 'start' });
+    if (part === 'start') $('help').firstElementChild.scrollTop = 0;
+    $('helpClose').focus({ preventScroll: true });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-help]'), function (b) { b.addEventListener('click', function () { from = b; helpShow(true, b.getAttribute('data-help')); }); });
+  $('helpClose').addEventListener('click', function () { helpShow(false); });
+  $('help').addEventListener('click', function (e) { if (e.target === $('help')) helpShow(false); });        // a tap on the dark area around the card
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('help').classList.contains('hide')) helpShow(false); });
 
   $('refresh').addEventListener('click', function () { say(''); load(); });
   $('q').addEventListener('input', function () { if (data) drawPeople(); });

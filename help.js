@@ -1,6 +1,6 @@
 /*
  * FREAK צוות: the "?" of the page (SCR-26, 22/12/2026).
- * One overlay with the page's functions as short numbered steps, and the two guide pages. The "?" in the header opens it at the
+ * One pop-up with the page's functions as short numbered steps, and the two guide pages. The "?" in the header opens it at the
  * part that fits what the page shows now (the sign-in box, or the buttons); the small "?" in the sign-in box and in the adjust
  * panel open it at their own part. It reads nothing the page keeps and changes nothing of it: app.js runs exactly as before.
  * Nodes are built with createElement / textContent only (the page's rule), and the page's content policy needs no change.
@@ -16,7 +16,7 @@
       ['לחצו על הכפתור הכחול של גוגל.'],
       ['בחרו את חשבון הגוגל שהמייל שלו רשום אצל המנהל ואשרו בחלון של גוגל.'],
       ['בפעם הראשונה, למי שהמייל שלו לא ג׳ימייל, מופיע שדה לקישור האישי של הסידור. הדביקו בו את הקישור ולחצו שוב על הכפתור של גוגל.'],
-      ['מופיע ', { b: 'שלום' }, ' עם השם שלכם והכפתורים של התפקיד שלכם. נשארים מחוברים בטלפון הזה.']
+      ['מופיע ', { b: 'שלום' }, ' עם השם שלכם והכפתורים של התפקיד שלכם. נשארים מחוברים במכשיר הזה.']
     ] },
     { id: 'buttons', title: 'הכפתורים', steps: [
       [{ b: 'לכל הצוות' }, ': ', { b: 'סידור, שעון ומשימות' }, ', ', { b: 'ספירת מלאי' }, ', ', { b: 'קופת הדוכן' }, ', ', { b: 'אירועים' }, ' ו', { b: 'הזמנות לקוחות' }, '.'],
@@ -28,8 +28,8 @@
     ] },
     { id: 'setup', title: 'התאמה ויציאה', steps: [
       [{ b: 'התאמה' }, ' למעלה פותח את הלוח. ', { b: 'סיימתי' }, ' סוגר אותו.'],
-      [{ b: 'כפתור משלי' }, ': שם וקישור ואז ', { b: 'להוסיף' }, '. הכפתור נשמר רק בטלפון הזה.'],
-      [{ b: 'יציאה' }, ': ', { b: 'מהמכשיר הזה' }, ' בטלפון משותף, ', { b: 'מכל המכשירים' }, ' כשטלפון אבד.'],
+      [{ b: 'כפתור משלי' }, ': שם וקישור ואז ', { b: 'להוסיף' }, '. הכפתור נשמר רק במכשיר הזה.'],
+      [{ b: 'יציאה' }, ': ', { b: 'מהמכשיר הזה' }, ' במכשיר משותף, ', { b: 'מכל המכשירים' }, ' כשטלפון אבד.'],
       [{ b: 'להוסיף למסך הבית' }, ' שם את האפליקציה כאייקון. באייפון: כפתור השיתוף ואז "הוסף למסך הבית". באייקון החדש של אייפון נכנסים פעם אחת נוספת.']
     ] },
     { id: 'trouble', title: 'כשהכניסה לא עובדת', steps: [
@@ -61,17 +61,27 @@
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
     box.setAttribute('aria-labelledby', 'helpTitle');
+    var card = el('div', 'helpbox');
     var head = el('div', 'helphead');
     var h = el('h2', null, 'עזרה: FREAK צוות');
     h.id = 'helpTitle';
-    var close = el('button', null, 'סגור');
+    var close = el('button', null, 'לסגור');
     close.type = 'button';
     close.id = 'helpClose';
     close.addEventListener('click', hide);
     head.appendChild(h);
     head.appendChild(close);
-    box.appendChild(head);
+    card.appendChild(head);
     var body = el('div', 'helpbody');
+    var more = el('p', 'helpmore');
+    var q = el('a', null, 'הדף המהיר');
+    q.href = './quickstart.html';
+    var g = el('a', null, 'המדריך המלא');
+    g.href = './guide.html';
+    g.id = 'helpGuide';
+    more.appendChild(q);
+    more.appendChild(g);
+    body.appendChild(more);
     PARTS.forEach(function (p) {
       var sec = el('section', 'helppart');
       sec.id = 'help_' + p.id;
@@ -81,17 +91,9 @@
       sec.appendChild(ol);
       body.appendChild(sec);
     });
-    var more = el('p', 'helpmore');
-    var q = el('a', null, 'דף מהיר');
-    q.href = './quickstart.html';
-    var g = el('a', null, 'המדריך המלא');
-    g.href = './guide.html';
-    g.id = 'helpGuide';
-    more.appendChild(q);
-    more.appendChild(document.createTextNode(' · '));
-    more.appendChild(g);
-    body.appendChild(more);
-    box.appendChild(body);
+    card.appendChild(body);
+    box.appendChild(card);
+    box.addEventListener('click', function (e) { if (e.target === box) hide(); });      // a tap on the dark area around the card
     document.body.appendChild(box);
     box.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
   }
@@ -107,8 +109,9 @@
     box.classList.remove('hide');
     document.body.classList.add('helpopen');
     $('helpGuide').href = './guide.html#' + part;
-    var sec = $('help_' + part);
-    if (sec && sec.scrollIntoView) sec.scrollIntoView({ block: 'start' });
+    var sec = $('help_' + part), card = box.firstChild, body = card.lastChild;
+    if (from === top && sec && body.insertBefore) { body.insertBefore(sec, body.children[1]); card.scrollTop = 0; }      // from the bar: the pop-up opens at its top, and the part that fits stands first
+    else if (sec && sec.scrollIntoView) sec.scrollIntoView({ block: 'start' });
     $('helpClose').focus();
   }
   function hide() {
