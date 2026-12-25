@@ -22,6 +22,7 @@ const SHELL = [
   './admin.html',
   './admin.css',
   './admin.js',
+  './admin-help.js',
   './app.css',
   './app.js',
   './config.js',

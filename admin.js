@@ -121,7 +121,7 @@
   function load() {
     if (busy) return Promise.resolve();
     var s = sid();
-    if (!CFG.api || !s) { shut('למסך ההרשאות נכנסים פעם אחת דרך FREAK צוות עם חשבון הגוגל ואז חוזרים לכאן.'); return Promise.resolve(); }
+    if (!CFG.api || !s) { shut('קודם נכנסים דרך FREAK צוות עם חשבון הגוגל ואז חוזרים לכאן.'); return Promise.resolve(); }
     busy = 'load'; $('refresh').disabled = true;
     if (!data) $('state').textContent = 'טוען…'; else draw();
     return post({ a: 'perms', sid: s }, 40000).then(function (ans) {
@@ -317,20 +317,6 @@
       box.appendChild(n);
     });
   }
-
-  // ---------- the "?" ----------
-  var from = null;
-  function helpShow(on, part) {
-    show('help', on); document.body.classList.toggle('helpopen', on);
-    if (!on) { if (from) from.focus({ preventScroll: true }); from = null; return; }
-    $('help_' + part).scrollIntoView({ block: 'start' });
-    if (part === 'start') $('help').firstElementChild.scrollTop = 0;
-    $('helpClose').focus({ preventScroll: true });
-  }
-  Array.prototype.forEach.call(document.querySelectorAll('[data-help]'), function (b) { b.addEventListener('click', function () { from = b; helpShow(true, b.getAttribute('data-help')); }); });
-  $('helpClose').addEventListener('click', function () { helpShow(false); });
-  $('help').addEventListener('click', function (e) { if (e.target === $('help')) helpShow(false); });        // a tap on the dark area around the card
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('help').classList.contains('hide')) helpShow(false); });
 
   $('refresh').addEventListener('click', function () { say(''); load(); });
   $('q').addEventListener('input', function () { if (data) drawPeople(); });
