@@ -5,6 +5,11 @@
   if (window.top !== window.self) return;
   var $ = function (id) { return document.getElementById(id); };
   var from = null;
+  // the short guide and the full one, at the top of the pop-up as on the shop's other screens
+  var more = document.createElement('p'), body = document.querySelector('#help .helpbody');
+  more.className = 'helpmore';
+  [['./admin-quickstart.html', 'הדף המהיר'], ['./admin-guide.html', 'המדריך המלא']].forEach(function (x) { var a = document.createElement('a'); a.href = x[0]; a.textContent = x[1]; more.appendChild(a); });
+  body.insertBefore(more, body.firstChild);
   function helpShow(on, part) {
     $('help').classList.toggle('hide', !on); document.body.classList.toggle('helpopen', on);
     if (!on) { if (from) from.focus({ preventScroll: true }); from = null; return; }
