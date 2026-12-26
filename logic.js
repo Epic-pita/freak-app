@@ -155,6 +155,13 @@
     return out;
   }
 
+  /** The address inside Google's own answer, to tell the person which account they came in with. Only shown on the screen: not kept, not sent, proves nothing. '' = not readable. */
+  function tokenEmail(credential) {
+    try {
+      var b = String(credential).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'), e = JSON.parse(atob(b)).email;
+      return typeof e === 'string' && /^[^\s@<>"']{1,64}@[a-z0-9.-]{3,100}$/i.test(e) ? e : '';
+    } catch (x) { return ''; }
+  }
   /** The nonce written inside a Google token (read, not checked: the service checks the token). '' when unreadable. */
   function tokenNonce(token) {
     var parts = typeof token === 'string' ? token.split('.') : [];
@@ -208,7 +215,7 @@
     cleanMy: cleanMy, cleanSlots: cleanSlots, cleanPicks: cleanPicks,
     shownGroups: shownGroups, optionalGroups: optionalGroups, firstPicks: firstPicks, addMy: addMy, eachButton: eachButton,
     deviceLabel: deviceLabel, scheduleKeyFrom: scheduleKeyFrom, sessionFate: sessionFate, cleanAnswer: cleanAnswer,
-    cleanSid: cleanSid, cleanKept: cleanKept, cleanUsage: cleanUsage, tokenNonce: tokenNonce
+    cleanSid: cleanSid, cleanKept: cleanKept, cleanUsage: cleanUsage, tokenEmail: tokenEmail, tokenNonce: tokenNonce
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.FreakLogic = API;

@@ -269,6 +269,16 @@
     second_proof: 'צריך עוד אישור אחד, בשדה שלמעלה.',
     retry: 'לא הצלחתי להתחבר כרגע. לנסות שוב בעוד רגע.'
   };
+  /** Which address the person came in with, and what to do about it: a new worker whose address is not Google's has no personal link of the schedule yet (26/12/2026). */
+  function cameAs(email, code) {
+    if (!email) return;
+    var box = $('signMsg'), who = el('bdi', null, email);
+    who.dir = 'ltr';
+    box.textContent = 'נכנסת עם ';
+    box.appendChild(who);
+    box.appendChild(document.createTextNode(code === 'no_row' ? '. המייל הזה לא מופיע ברשימת העובדים. יש לך עוד חשבון גוגל? להיכנס איתו. אם לא, לתת למנהל את המייל הזה כדי שירשום אותו.'
+      : '. בפעם הראשונה צריך להדביק למעלה גם את הקישור האישי של הסידור. אין לך קישור? לתת למנהל כתובת Gmail שלך במקום המייל הזה ולהיכנס איתה.'));
+  }
   // The test copy's own words for a missing row. Kept out of SIGN_TEXT on purpose: that table is indexed by the code the
   // service sends, and no answer of a service may make the real page say it is a test copy.
   var NO_ROW_TEST = 'זה עותק בדיקה, ורשימת העובדים שלו מומצאת. לא חסר אצלך שום דבר: האפליקציה האמיתית נמצאת בקישור אחר.';
@@ -359,6 +369,7 @@
       if (code === 'second_proof') show('proof', true);
       $('signMsg').textContent = again ? 'הקישור הזה לא התאים. להדביק את הקישור האישי של הסידור, כולו, וללחוץ שוב על הכניסה.'
         : (TEST_COPY && code === 'no_row' ? NO_ROW_TEST : pick(SIGN_TEXT, code, SIGN_TEXT.retry));
+      if (!again && !TEST_COPY && (code === 'no_row' || code === 'second_proof')) cameAs(L.tokenEmail(resp.credential), code);
       armGoogle();
     });
   }
