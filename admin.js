@@ -21,6 +21,8 @@
       off: 'מסך הניהול ייסגר בפתיחה הבאה של האפליקציה. בסידור: תוך חמש דקות. קוד אישי ישן או רישום קבוע כמאשר בסידור לא נסגרים מכאן. גישה שניתנה ביד בדרייב לא נסגרת מכאן.' },
     dm: { t: 'רואה את מסך המנחים', s: 'הקבוצות, הנוכחות והשעות של המנחים', short: 'מנחים', name: 'מסך המנחים',
       on: 'מסך המנחים ייפתח בפתיחה הבאה של האפליקציה.', off: 'מסך המנחים ייסגר בפתיחה הבאה של האפליקציה. האפליקציה הישנה של המנחים עוד נפתחת עם הקוד המשותף.' },
+    shop: { t: 'עובד גם בחנות', s: 'הצעות קלפים, וסימון הארגזים ברשימה של אירוע', short: 'חנות', name: 'העבודה בחנות', opened: 'נפתחה', closed: 'נסגרה',
+      on: 'הצעות קלפים ורשימת הארגזים ייפתחו בפתיחה הבאה של האפליקציה.', off: 'הצעות קלפים ורשימת הארגזים ייסגרו בפתיחה הבאה של האפליקציה.' },
     owner: { t: 'רואה את המסכים של הבעלים', s: 'כל מה שבמסך הניהול וגם שינוי היעד החודשי, תקציר המייל והשאלות הפתוחות', short: 'בעלים', name: 'המסכים של הבעלים', sure: 'on', opened: 'נפתחו', closed: 'נסגרו',
       on: 'המסכים של הבעלים ייפתחו בפתיחה הבאה של האפליקציה.', off: 'המסכים של הבעלים ייסגרו בפתיחה הבאה של האפליקציה. בסידור: תוך חמש דקות. קוד אישי ישן לא נסגר מכאן.' },
     admin: { t: 'משנה הרשאות', s: 'נכנס למסך הזה ופותח או סוגר לכל אחד', short: 'הרשאות', name: 'שינוי ההרשאות', sure: 'both',
@@ -77,7 +79,7 @@
     return {
       me: String(a.me), departments: a.departments === true,
       people: a.people.filter(function (p) { return p && /^EMP-\d{2,6}$/.test(p.emp); }).map(function (p) {
-        return { emp: p.emp, name: L.cleanName(p.name) || p.emp, manager: p.manager === true, dm: p.dm === true, owner: p.owner === true, admin: p.admin === true,
+        return { emp: p.emp, name: L.cleanName(p.name) || p.emp, manager: p.manager === true, dm: p.dm === true, shop: typeof p.shop === 'boolean' ? p.shop : null, owner: p.owner === true, admin: p.admin === true,
           deps: Array.isArray(p.deps) ? p.deps.filter(function (d) { return has(DEP, d); }) : [], mail: p.mail === true, entered: p.entered === true, other: p.other === true };
       }),
       left: Array.isArray(a.sheetsLeft) ? a.sheetsLeft.filter(function (e) { return /^EMP-\d{2,6}$/.test(e); }) : [], noRetry: a.sheetsNoRetry === true,
@@ -232,8 +234,10 @@
     });
     show('goneAdmins', data.gone.length > 0);
   }
+  /** Only a guide is asked: a manager and the owner have it all, and whoever is not a guide is a shop worker already. null = the service does not know the mark yet. */
+  function asksShop(p) { return p.dm && !p.manager && !p.owner && p.shop !== null; }
   function rowNode(p) {
-    var d = el('details', 'row'), sum = el('summary'), list = ['manager', 'dm', 'owner', 'admin'].filter(function (k) { return p[k]; }).map(function (k) { return SW[k].short; });
+    var d = el('details', 'row'), sum = el('summary'), list = ['manager', 'dm', 'shop', 'owner', 'admin'].filter(function (k) { return k === 'shop' ? asksShop(p) && p.shop : p[k]; }).map(function (k) { return SW[k].short; });
     d.setAttribute('data-emp', p.emp);
     if (opened[p.emp]) d.open = true;
     sum.appendChild(el('span', 'n', label(p)));
@@ -251,7 +255,7 @@
         DEP_ORDER.forEach(function (k) { if (k === 'all' || p.deps.indexOf('all') < 0) d.appendChild(swNode(p, k)); });   // the whole shop holds the three
       }
     }
-    ['dm', 'owner', 'admin'].forEach(function (k) { d.appendChild(swNode(p, k)); });
+    ['dm', 'shop', 'owner', 'admin'].forEach(function (k) { if (k !== 'shop' || asksShop(p)) d.appendChild(swNode(p, k)); });
     return d;
   }
   function notIn(p) {

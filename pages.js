@@ -9,6 +9,7 @@
  *     the sign-in service by role, still never from this file.
  *   - `old: true` (b1.18): the page is inside the app now. The button shows only on a phone that already holds its address; nobody is asked to paste one;
  *   - `unless: 'dm'` (b1.18): not drawn when that group is shown too, so a person never sees the same button twice;
+ *   - `shop: true` (26/12/2026): not drawn for a guide who does not work in the shop, whom the page would refuse;
  *   - a button that belongs to one person (the management's own pages) is not in this file at all (b1.7): it comes
  *     from the sign-in service to that person's signed-in phone, with the label kept in the private sheet.
  * tests/part_a.test.js holds these rules as a contract.
@@ -26,7 +27,7 @@
         { id: 'till', he: 'קופת הדוכן', sub: 'מכירות בדוכן ובאירועים', path: '/freak-pos/' },
         { id: 'event', he: 'אירועים', sub: 'מה צריך להכין, ארגזים ומה נשאר לסגור', path: '/freak-pos/event.html' },
         { id: 'requests', he: 'הזמנות לקוחות', sub: 'מוצר שלקוח ביקש שנביא', path: '/freak-pos/requests.html' },
-        { id: 'cards', he: 'הצעות קלפים', sub: 'תמחור וקנייה מלקוחות', path: '/freak-pos/cards.html' },
+        { id: 'cards', he: 'הצעות קלפים', sub: 'תמחור וקנייה מלקוחות', path: '/freak-pos/cards.html', shop: true },
         { id: 'dnd_staff', he: 'חוגים · צוות החנות', sub: 'תשלומים, שיבוצים ושחקנים', slot: 'gas', old: true }
       ] },
       { id: 'dm', he: 'מנחים', buttons: [

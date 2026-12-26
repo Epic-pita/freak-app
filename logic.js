@@ -135,6 +135,7 @@
     if (!ans || ans.ok !== true || !ans.me || typeof ans.me !== 'object') return null;
     var out = { name: typeof ans.me.name === 'string' ? cleanName(ans.me.name) : '', manager: ans.me.manager === true, dm: ans.me.dm === true, owner: ans.me.owner === true,
       groups: cleanPicks(catalog, ans.groups) || [], slots: {}, extra: [] };
+    if (typeof ans.me.shop === 'boolean') out.shop = ans.me.shop;   // a guide: works in the shop too, or not
     if (ans.me.admin === true) out.admin = true;                 // draws the button of the admin screen, no more
     var slotKind = Object.create(null), taken = Object.create(null);
     eachButton(catalog, function (b) { taken[b.id] = 1; if (b.slot) slotKind[b.id] = b.slot; });
@@ -181,6 +182,7 @@
     });
     var kept = { name: typeof k.name === 'string' ? cleanName(k.name) : '', manager: k.manager === true, dm: k.dm === true, owner: k.owner === true,
       groups: cleanPicks(catalog, k.groups) || [], slots: cleanSlots(catalog, k.slots), extra: extra };
+    if (typeof k.shop === 'boolean') kept.shop = k.shop;
     if (k.admin === true) kept.admin = true;
     return kept;
   }

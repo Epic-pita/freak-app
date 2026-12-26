@@ -113,6 +113,7 @@
     var grid = el('div', 'grid' + (g.folded ? ' list' : ''));
     g.buttons.forEach(function (b) {
       if (b.old && !slotUrlNow(b.id) || b.unless && picksNow().indexOf(b.unless) >= 0) return;
+      if (b.shop && signedIn() && state.me.shop === false && !state.me.manager && !state.me.owner) return;
       var n = buttonNode(b); if (n) grid.appendChild(n);
     });
     box.appendChild(grid);
