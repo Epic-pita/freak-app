@@ -28,6 +28,7 @@
         { id: 'event', he: 'אירועים', sub: 'מה צריך להכין, ארגזים ומה נשאר לסגור', path: '/freak-pos/event.html' },
         { id: 'requests', he: 'הזמנות לקוחות', sub: 'מוצר שלקוח ביקש שנביא', path: '/freak-pos/requests.html' },
         { id: 'cards', he: 'הצעות קלפים', sub: 'תמחור וקנייה מלקוחות', path: '/freak-pos/cards.html', shop: true },
+        { id: 'fault', he: 'דיווח תקלה', sub: 'משהו לא עובד או אפשר לשפר', path: '/freak-schedule/?fault=home' },
         { id: 'dnd_staff', he: 'חוגים · צוות החנות', sub: 'תשלומים, שיבוצים ושחקנים', slot: 'gas', old: true }
       ] },
       { id: 'dm', he: 'מנחים', buttons: [
