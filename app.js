@@ -336,11 +336,11 @@
     var q = new URLSearchParams(h), was = read(AWAY);
     drop(AWAY);
     if (signedIn()) return;
+    if (was && was.p) { show('proof', true); $('proofIn').value = String(was.k || ''); }   // also after a cancel: the pasted link stays
     if (!was || q.get('state') !== was.st || !(Date.now() - was.at < 600000) || !q.get('id_token')) {
       $('signMsg').textContent = q.get('error') === 'access_denied' ? 'הכניסה בוטלה.' : SIGN_TEXT.retry;
       return;
     }
-    if (was.p) { show('proof', true); $('proofIn').value = String(was.k || ''); }
     issued = issued.concat(was.n).slice(-4);
     onCredential({ credential: q.get('id_token') });
   }
@@ -455,7 +455,7 @@
     s.src = (local && CFG.gsi) || 'https://accounts.google.com/gsi/client';   // CFG.gsi: the local bench only
     s.async = true;
     s.onload = function () { if (!signedIn()) armGoogle(); };
-    s.onerror = function () { if (!signedIn()) $('signMsg').textContent = 'הכפתור של גוגל לא נטען. לבדוק קליטה ולפתוח שוב.'; };
+    s.onerror = function () { if (!signedIn() && !$('signMsg').textContent) $('signMsg').textContent = 'הכפתור של גוגל לא נטען. לבדוק קליטה ולפתוח שוב.'; };
     document.head.appendChild(s);
     // a link that opened inside another app of an iPhone (its small browser has no "Safari/" in its name): Google does not sign anybody in there, so the way out is said
     if (/iPhone|iPad|iPod/.test(navigator.userAgent) && !/Safari\//.test(navigator.userAgent) && !standalone) show('inApp', true);
