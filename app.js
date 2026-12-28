@@ -460,10 +460,10 @@
     var apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);   // an iPad says it is a Mac
     if (/iPhone|iPad|iPod/.test(navigator.userAgent) && !/Safari\//.test(navigator.userAgent) && !standalone) show('inApp', true);
     if (CFG.redirect) {
-      show('noWinBtn', true); $('noWinBtn').addEventListener('click', goAway);
-      var box = $('winBox'); box.open = false;
-      box.querySelector('summary').classList.remove('hide'); box.querySelector('p').classList.remove('hide');
-      if (apple) { show('winBox', false); return; }                    // Google's window is not opened there at all
+      show('noWin', true); $('noWinBtn').addEventListener('click', goAway);
+      var box = $('winBox');                                           // right after a release a slow line may bring last version's page with this file: no box there
+      if (box) { box.open = false; box.querySelector('summary').classList.remove('hide'); box.querySelector('p').classList.remove('hide'); }
+      if (apple) { if (box) show('winBox', false); return; }           // Google's window is not opened there at all
     }
     var s = document.createElement('script');
     var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
