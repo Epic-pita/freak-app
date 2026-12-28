@@ -316,7 +316,8 @@
     clear($('gbtn'));
     google.accounts.id.renderButton($('gbtn'), { type: 'standard', theme: 'filled_blue', size: 'large', text: 'signin_with', shape: 'pill', locale: 'he', width: 280 });
   }
-  /* The way in without a separate window (b1.19, 24/12/2026). On some phones Google's window opens white and never comes back to the page. Here the page
+  /* The way in without a separate window (b1.19, 24/12/2026; the first and main one since 28/12/2026, and the only one on an iPhone or iPad). On some
+   * phones Google's window opens white after the account was chosen, because it lost the page that opened it. Here there is no second window: the page
    * itself goes to Google and returns with the same signed token after the "#", with the same one-time nonce; the service checks it as always.
    * It needs this page's address in the Google client's list of return addresses: CFG.redirect in config.js is turned on only after it was added there. */
   var AWAY = 'freak_app_away';
@@ -450,21 +451,27 @@
     $('outHere').addEventListener('click', function () { signOut(false); });
     $('outAll').addEventListener('click', function () { signOut(true); });
     $('usageBtn').addEventListener('click', showUsage);
+    comeBack();
+    // a stored session is never dropped here, even when the stored answer is missing or old: the service decides
+    if (state.sid) refresh();
+    window.addEventListener('online', again);
+    document.addEventListener('visibilitychange', again);
+    // a link that opened inside another app of an iPhone (its small browser has no "Safari/" in its name): Google does not sign anybody in there, so the way out is said
+    var apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);   // an iPad says it is a Mac
+    if (/iPhone|iPad|iPod/.test(navigator.userAgent) && !/Safari\//.test(navigator.userAgent) && !standalone) show('inApp', true);
+    if (CFG.redirect) {
+      show('noWinBtn', true); $('noWinBtn').addEventListener('click', goAway);
+      var box = $('winBox'); box.open = false;
+      box.querySelector('summary').classList.remove('hide'); box.querySelector('p').classList.remove('hide');
+      if (apple) { show('winBox', false); return; }                    // Google's window is not opened there at all
+    }
     var s = document.createElement('script');
     var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
     s.src = (local && CFG.gsi) || 'https://accounts.google.com/gsi/client';   // CFG.gsi: the local bench only
     s.async = true;
     s.onload = function () { if (!signedIn()) armGoogle(); };
-    s.onerror = function () { if (!signedIn() && !$('signMsg').textContent) $('signMsg').textContent = 'הכפתור של גוגל לא נטען. לבדוק קליטה ולפתוח שוב.'; };
+    s.onerror = function () { if (!signedIn() && !CFG.redirect) $('signMsg').textContent = 'הכפתור של גוגל לא נטען. לבדוק קליטה ולפתוח שוב.'; };
     document.head.appendChild(s);
-    // a link that opened inside another app of an iPhone (its small browser has no "Safari/" in its name): Google does not sign anybody in there, so the way out is said
-    if (/iPhone|iPad|iPod/.test(navigator.userAgent) && !/Safari\//.test(navigator.userAgent) && !standalone) show('inApp', true);
-    if (CFG.redirect) { $('noWin').classList.remove('hide'); $('noWinBtn').addEventListener('click', goAway); }
-    comeBack();
-    // A stored session is never dropped here, even when the stored answer is missing or old: the service decides.
-    if (state.sid) refresh();
-    window.addEventListener('online', again);
-    document.addEventListener('visibilitychange', again);
   }
 
   /* ---------- install ---------- */

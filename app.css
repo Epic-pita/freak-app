@@ -90,6 +90,7 @@ a{color:var(--teal-hi)}
 @media (max-width:330px){ .grid{grid-template-columns:1fr} }
 
 #hello{font-size:13px; font-weight:600; background:var(--line); padding:5px 12px; border-radius:20px; white-space:nowrap}
+#winBox > summary{min-height:44px; padding:10px 0; cursor:pointer; color:var(--dim); font-size:13.5px}
 #gbtn{min-height:44px; margin:8px 0; display:flex; flex-wrap:wrap; gap:8px; align-items:center}
 #gbtn select{font-family:inherit; font-size:16px; min-height:44px; border-radius:10px; background:var(--surface2); color:var(--ink); border:1px solid var(--line); padding:0 8px}
 table.usage{width:100%; border-collapse:collapse; font-size:13.5px; margin-top:8px}
