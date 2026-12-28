@@ -322,14 +322,16 @@
   var AWAY = 'freak_app_away';
   function goAway() {
     var n = newNonce(), st = newNonce();
-    if (!write(AWAY, { n: n, st: st, at: Date.now() })) return;
+    // the link that was pasted for the second proof goes along: the page is loaded anew on the way back, and without it the person would be asked again and again
+    var open = !$('proof').classList.contains('hide');
+    if (!write(AWAY, { n: n, st: st, at: Date.now(), p: open, k: open ? $('proofIn').value.slice(0, 500) : '' })) { $('signMsg').textContent = 'הדפדפן לא שומר נתונים, ולכן אי אפשר להיכנס מכאן. לפתוח בחלון רגיל, לא פרטי.'; return; }
     location.assign('https://accounts.google.com/o/oauth2/v2/auth?response_type=id_token&scope=' + encodeURIComponent('openid email') + '&prompt=select_account&hl=he&client_id=' +
       encodeURIComponent(CFG.clientId) + '&redirect_uri=' + encodeURIComponent(CFG.redirect) + '&nonce=' + n + '&state=' + st);
   }
   /** Back from Google: the token is taken off the address before anything else, and used only when this phone asked for it in the last ten minutes. */
   function comeBack() {
     var h = String(location.hash || '').slice(1);
-    if (!/(^|&)(id_token|error)=/.test(h)) return;
+    if (!/(^|&)(id_token|error)=/.test(h)) { var left = read(AWAY); if (left && !(Date.now() - left.at < 600000)) drop(AWAY); return; }   // went to Google and never came back
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; }
     var q = new URLSearchParams(h), was = read(AWAY);
     drop(AWAY);
@@ -338,6 +340,7 @@
       $('signMsg').textContent = q.get('error') === 'access_denied' ? 'הכניסה בוטלה.' : SIGN_TEXT.retry;
       return;
     }
+    if (was.p) { show('proof', true); $('proofIn').value = String(was.k || ''); }
     issued = issued.concat(was.n).slice(-4);
     onCredential({ credential: q.get('id_token') });
   }
