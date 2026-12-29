@@ -12,7 +12,7 @@
  * the saved copy answers when the network fails or is slow. Nothing but this page's own GET requests is touched.
  */
 const PREFIX = 'freak-app-';
-const VERSION = 'b1-28';
+const VERSION = 'b1-29';
 const CACHE = PREFIX + VERSION;
 const FUSE_MS = 3500;
 const SHELL = [
@@ -84,6 +84,7 @@ async function networkFirst(e, req, url) {
   try {
     const res = await fetch(req, { signal: ctl.signal, cache: 'no-cache' });
     // The fresh answer goes out at once; its copy is saved in the background, and the worker is kept awake for that.
+    if (res && res.status >= 500) return (await cache.match(key)) || res;   // an error of the server itself is not the page: the saved copy answers
     if (res && res.ok) e.waitUntil(cache.put(key, res.clone()).catch(() => {}));
     return res;
   } catch (err) {
